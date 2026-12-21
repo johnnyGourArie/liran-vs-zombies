@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Liran vs Zombies</title>
+<meta name="claude:search" content="Liran vs Zombies is a side-scrolling lane defence game for phones and computers. Liran guards the Spirit Gate through 70 waves of zombies, with a second 30-wave campaign as the undead. It has a shop with hero, ally and supply upgrades, charms, abilities, pachinko, booster packs, daily rewards and achievements. Progress saves by itself.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#120818">
+<style>
+@font-face { font-family: "Bangers"; src: url("fonts/bangers.woff2") format("woff2"); font-display: block; }
+@font-face { font-family: "Knewave"; src: url("fonts/knewave.woff2") format("woff2"); font-display: block; }
+@font-face { font-family: "Baloo 2"; font-weight: 600; src: url("fonts/baloo2-600.woff2") format("woff2"); font-display: block; }
+@font-face { font-family: "Baloo 2"; font-weight: 700; src: url("fonts/baloo2-700.woff2") format("woff2"); font-display: block; }
+@font-face { font-family: "Baloo 2"; font-weight: 800; src: url("fonts/baloo2-800.woff2") format("woff2"); font-display: block; }
+html, body { margin: 0; height: 100%; background: #120818; overflow: hidden; overscroll-behavior: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+#game { position: fixed; inset: 0; display: block; touch-action: none; outline: none; }
+#load { position: fixed; inset: 0; display: grid; place-items: center; background: #120818; color: #ffe9b8; font: 700 20px/1.4 "Baloo 2", "Trebuchet MS", sans-serif; }
+#load[hidden], #sheet[hidden] { display: none; }
+#sheet { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(18, 8, 24, .82); z-index: 5; padding: 16px; box-sizing: border-box; }
+#sheet > div { width: min(440px, 100%); background: #f6e4b8; border: 3px solid #1b1018; border-radius: 16px; padding: 18px; box-sizing: border-box; color: #3c1d14; font: 600 16px/1.4 "Baloo 2", "Trebuchet MS", sans-serif; }
+#sheet h2 { margin: 0 0 4px; font: 400 26px/1.1 "Knewave", "Trebuchet MS", sans-serif; color: #6a1220; }
+#sheet p { margin: 0 0 10px; }
+#sheet textarea { width: 100%; height: 120px; box-sizing: border-box; font: 16px/1.35 ui-monospace, Menlo, Consolas, monospace; border: 2px solid #a8763f; border-radius: 10px; padding: 8px; background: #fffaf0; color: #3c1d14; -webkit-user-select: text; user-select: text; resize: none; }
+#sheet .row { display: flex; gap: 10px; margin-top: 12px; }
+#sheet button { flex: 1; min-height: 48px; border: 3px solid #1b1018; border-radius: 12px; font: 700 18px/1 "Baloo 2", "Trebuchet MS", sans-serif; color: #fffbe8; background: #b22b31; cursor: pointer; }
+#sheet button.go { background: #3d8f22; }
+#sheet button:focus-visible, #sheet textarea:focus-visible { outline: 3px solid #2c69cf; outline-offset: 2px; }
+</style>
+</head>
+<body>
+<canvas id="game" tabindex="0" role="application" aria-label="Liran vs Zombies, a lane defence game. On a keyboard: A and D to move, 1 to 5 to call allies, W and E for abilities, U for leadership, Q to eat, Escape to pause."></canvas>
+<div id="load">Waking the dead…</div>
+<div id="sheet" hidden role="dialog" aria-modal="true"><div><h2></h2><p></p><textarea spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Save code"></textarea><div class="row"><button class="no" type="button">Close</button><button class="go" type="button">Copy</button></div></div></div>
+<script src="js/data.js"></script>
+<script src="js/core.js"></script>
+<script src="js/battle.js"></script>
+<script src="js/art-kit.js"></script>
+<script src="js/art-units.js"></script>
+<script src="js/art-scenes.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/render.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/screens.js"></script>
+<script src="js/pachinko.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
