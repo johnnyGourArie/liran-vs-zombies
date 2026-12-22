@@ -2,7 +2,7 @@
    Characters are drawn facing right with the feet at 0,0. */
 (function (G) {
 'use strict';
-const L = G.LVZ, A = L.A = {};
+const L = G.LVZ, A = L.A = L.A || {};
 const INK = A.INK = '#1b1018';
 A.RES = 2;
 
@@ -86,13 +86,16 @@ function trim(c, x, ox, oy, res) {
   a = Math.max(0, a - 3); t = Math.max(0, t - 3); b = Math.min(W, b + 4); u = Math.min(H, u + 4); const n = A.canvas(b - a, u - t); n.getContext('2d').drawImage(c, a, t, b - a, u - t, 0, 0, b - a, u - t); c.width = c.height = 1;
   return { c: n, ox: ox + a / res, oy: oy + t / res, w: (b - a) / res, h: (u - t) / res };
 }
-A.put = function (c, s) { c.drawImage(s.c, s.ox, s.oy, s.w, s.h); };
-/* white silhouette used for hit flashes, and tinted copies for frozen and fire-lit units */
-A.tint = function (s, col, key) {
-  const k = 't' + col; if (s[k]) return s[k];
-  const c = A.canvas(s.c.width, s.c.height), x = c.getContext('2d'); x.drawImage(s.c, 0, 0); x.globalCompositeOperation = 'source-atop'; x.fillStyle = col; x.fillRect(0, 0, c.width, c.height);
-  return s[k] = { c, ox: s.ox, oy: s.oy, w: s.w, h: s.h };
-};
+/* a piece is either a whole canvas or a rectangle inside a bigger picture */
+A.put = function (c, s) { if (!s || s.none) return; if (s.sw) c.drawImage(s.c, s.sx, s.sy, s.sw, s.sh, s.ox, s.oy, s.w, s.h); else c.drawImage(s.c, s.ox, s.oy, s.w, s.h); };
+function recolour(s, col, k) {
+  if (!s || s.none) return s; if (s[k]) return s[k]; const w = s.sw || s.c.width, h = s.sh || s.c.height, q = k[0] === 't' && w / s.w > 1.3 ? 0.55 : 1, c = A.canvas(w * q, h * q), x = c.getContext('2d');
+  x.drawImage(s.c, s.sx || 0, s.sy || 0, w, h, 0, 0, c.width, c.height); x.globalCompositeOperation = 'source-atop'; x.fillStyle = col; x.fillRect(0, 0, c.width, c.height); return s[k] = { c, ox: s.ox, oy: s.oy, w: s.w, h: s.h };
+}
+/* flat copies for hit flashes and for frozen or fire-lit units, and darker copies for limbs on the far side */
+A.tint = (s, col) => recolour(s, col, 't' + col);
+A.shaded = s => recolour(s, 'rgba(26,10,48,.36)', 'dk');
+A.putter = (c, st) => s => { if (!s || s.none) return; A.put(c, s); if (st.col) { const g = c.globalAlpha; c.globalAlpha = g * (st.colA || 0.75); A.put(c, A.tint(s, st.col)); c.globalAlpha = g; } };
 
 /* ---------- puppet ----------
    A look holds: head, body, uarm, larm, leg, wpn (front hand), off (back hand), back, size, and joint positions. */
@@ -147,52 +150,50 @@ A.pose = function (kind, anim, t, atk, combo) {
   return P;
 };
 const rot = d => d * Math.PI / 180;
+/* which face to show: shouting while striking, wincing when hit, and a blink now and then */
+function face(K, st) {
+  const a = st.anim; if ((a === 'hit' || a === 'die') && K.hurt) return K.hurt; if (a === 'die' && K.shout) return K.shout;
+  if ((a === 'atk' || a === 'cast') && K.shout && !(K.kind === 'bow' || K.kind === 'gun' || K.kind === 'staff')) return K.shout; if (a === 'cheer' && K.shout) return K.shout;
+  if (K.blink && (st.t + K.art.length * 0.37) % 3.3 < 0.12 && !st.col) return K.blink; return K.head;
+}
 /* Draws a puppet. K is the look, st is {anim, t, atk, combo, col} */
 A.puppet = function (c, K, st) {
-  const P = A.pose(K.kind || 'sword', st.anim, st.t, st.atk, st.combo), col = st.col, put = s => { if (!s) return; A.put(c, s); if (col) { const g = c.globalAlpha; c.globalAlpha = g * (st.colA || 0.75); A.put(c, A.tint(s, col)); c.globalAlpha = g; } };
-  const al = K.arm || 19, ox = K.sx || 13, hy = K.hip === undefined ? HIP : K.hip, sy = K.sho === undefined ? SHO : K.sho, ny = K.neck === undefined ? NECK : K.neck;
+  const P = A.pose(K.kind || 'sword', st.anim, st.t, st.atk || {}, st.combo), put = A.putter(c, st), al = K.arm || 19, ox = K.sx || 16, hy = HIP, sy = SHO, ny = NECK;
   c.save(); if (K.size && K.size !== 1) c.scale(K.size, K.size);
-  c.translate(0, P.up);
-  if (P.fall !== undefined) { c.translate(0, hy * 0.2 * P.fall); }
+  c.translate(0, P.up); if (P.fall !== undefined) c.translate(0, hy * 0.2 * P.fall);
   if (K.under) K.under(c, st, P, put);
-  if (!K.noleg) for (const q of [[-(K.lx || 9), P.lb], [K.lx || 9, P.lf]]) { c.save(); c.translate(q[0], hy); if (P.fall) c.rotate(P.lean * 0.9); c.rotate(-q[1]); put(K.leg); c.restore(); }
+  if (K.leg) for (const q of [[-K.lx, P.lb, 1], [K.lx, P.lf]]) { c.save(); c.translate(q[0], hy); if (P.fall) c.rotate(P.lean * 0.9); c.rotate(-q[1]); put(q[2] ? A.shaded(K.leg) : K.leg); c.restore(); }
   c.translate(0, hy); c.rotate(P.lean); c.scale(P.sx, P.sy); c.translate(0, -hy);
-  if (K.back) put(K.back);
+  if (K.back) { c.save(); c.translate(0, -76); c.rotate(st.anim === 'walk' || st.anim === 'run' ? 0.05 + Math.sin(st.t * 7) * 0.03 : Math.sin(st.t * 1.9) * 0.012); c.translate(0, 76); put(K.back); c.restore(); }
   if (K.flow) K.flow(c, st, P);
-  const arm = (sx, hx, hyy, bend, front) => {
-    const ax = sx, ay = sy, bx = hx, by = hy + hyy, e = limb(ax, ay, bx, by, al, al, bend);
-    c.save(); c.translate(ax, ay); c.rotate(Math.atan2(e[1] - ay, e[0] - ax) - Math.PI / 2); put(K.uarm); c.restore();
-    c.save(); c.translate(e[0], e[1]); c.rotate(Math.atan2(by - e[1], bx - e[0]) - Math.PI / 2); put(K.larm); c.restore();
-    if (front && K.pad) { c.save(); c.translate(ax, ay); c.rotate((Math.atan2(e[1] - ay, e[0] - ax) - Math.PI / 2) * 0.55); put(K.pad); c.restore(); }
+  const arm = (ax, hx, hyy, bend, near) => {
+    const bx = hx, by = hy + hyy, e = limb(ax, sy, bx, by, al, al, bend), a1 = Math.atan2(e[1] - sy, e[0] - ax) - Math.PI / 2, u = near ? K.uarm : A.shaded(K.uarm), l = near ? K.larm : A.shaded(K.larm);
+    c.save(); c.translate(ax, sy); c.rotate(a1); put(u); c.restore(); if (near === 2 && K.pad) { c.save(); c.translate(ax + 1, sy - 1); c.rotate(a1 * 0.55); put(K.pad); c.restore(); }
+    c.save(); c.translate(e[0], e[1]); c.rotate(Math.atan2(by - e[1], bx - e[0]) - Math.PI / 2); put(l); c.restore();
   };
   const held = (s, x, y, a) => { if (!s) return; c.save(); c.translate(x, y); c.rotate(rot(a)); put(s); c.restore(); };
-  const two = K.kind === 'spear' || K.kind === 'heavy';
-  if (!K.offFront) { if (K.kind === 'bow') { arm(-ox + 6, P.gx, P.gy, -1); } else arm(-ox, P.gx, P.gy, two ? 1 : 1); }
-  if (K.off && !K.offFront) { if (K.kind === 'bow') A.drawBow(c, K.off, P.gx, hy + P.gy, P.ga, P.draw, P.hx, hy + P.hy, st, put); else held(K.off, P.gx, hy + P.gy, P.ga); }
+  if (!K.offFront) arm(K.kind === 'bow' ? -ox + 6 : -ox, P.gx, P.gy, K.kind === 'bow' ? -1 : 1, 0);
+  if (K.off && !K.offFront) { if (K.kind === 'bow') A.drawBow(c, K.off, P.gx, hy + P.gy, P.ga, P.draw, put); else held(K.off, P.gx, hy + P.gy, P.ga); }
   if (K.wpnBack) held(K.wpn, P.hx, hy + P.hy, P.wa);
   put(K.body);
-  c.save(); c.translate(K.hx || 0, ny); c.rotate(P.head - P.lean * 0.45); if (K.hs) c.scale(K.hs, K.hs); put(K.head); if (K.face) K.face(c, st); c.restore();
-  if (K.wpn && !K.wpnBack && !(K.kind === 'bow')) held(K.wpn, P.hx, hy + P.hy, P.wa);
-  if (!K.noarm) arm(ox - 3, P.hx, P.hy, K.kind === 'bow' ? 1 : 1, true);
-  if (K.offFront) { arm(-ox + 8, P.gx, P.gy, 1); held(K.off, P.gx, hy + P.gy, P.ga); }
-  if (K.over) K.over(c, st, P);
-  c.restore();
-  return P;
+  c.save(); c.translate(K.hx || 0, ny); c.rotate(P.head - P.lean * 0.45); put(face(K, st)); c.restore();
+  if (K.front) K.front(c, put);
+  if (K.wpn && !K.wpnBack && K.kind !== 'bow') held(K.wpn, P.hx, hy + P.hy, P.wa);
+  arm(ox - 3, P.hx, P.hy, 1, 2);
+  if (K.offFront) { arm(-ox + 8, P.gx, P.gy, 1, 1); held(K.off, P.gx, hy + P.gy, P.ga); }
+  c.restore(); return P;
 };
-A.drawBow = function (c, s, x, y, ang, draw, hx, hy, st, put) {
-  c.save(); c.translate(x, y); c.rotate(rot(ang - 90));
-  const n = s.nock || 34, pull = draw * 26;
-  c.strokeStyle = '#efe6d0'; c.lineWidth = 1.6; c.beginPath(); c.moveTo(-9, -n); c.lineTo(-9 - pull, 0); c.lineTo(-9, n); c.stroke();
-  put(s);
-  if (draw > 0.05) { c.strokeStyle = INK; c.lineWidth = 4; c.beginPath(); c.moveTo(-9 - pull, 0); c.lineTo(28 - pull * 0.4, 0); c.stroke(); c.strokeStyle = '#d8b27a'; c.lineWidth = 2; c.stroke(); c.fillStyle = s.tip || '#d9e2ea'; c.strokeStyle = INK; c.lineWidth = 1.5; c.beginPath(); c.moveTo(38 - pull * 0.4, 0); c.lineTo(27 - pull * 0.4, -5); c.lineTo(27 - pull * 0.4, 5); c.closePath(); c.fill(); c.stroke(); }
-  c.restore();
+A.drawBow = function (c, s, x, y, ang, draw, put) {
+  if (!s || s.none) return; c.save(); c.translate(x, y); c.rotate(rot(ang - 90)); const n = s.nock || 36, pull = draw * 26, line = (col, w) => { c.strokeStyle = col; c.lineWidth = w; c.lineCap = c.lineJoin = 'round'; c.beginPath(); c.moveTo(-9, -n); c.lineTo(-9 - pull, 0); c.lineTo(-9, n); c.stroke(); };
+  line('rgba(27,16,24,.8)', 3.4); line('#f4ecd8', 1.5); if (draw > 0.05 && s.arrow) { c.save(); c.translate(23 - pull, 0); put(s.arrow); c.restore(); } put(s); c.restore();
 };
-/* a ribbon that trails behind the wearer */
+/* a ribbon that trails behind the wearer: shaded folds and a stitched edge */
 A.ribbon = function (c, x, y, len, w, col, t, speed, seed) {
-  const n = 7, pts = [], wind = 0.5 + speed * 1.2;
+  const n = 9, pts = [], wind = 0.5 + speed * 1.2;
   for (let i = 0; i <= n; i++) { const k = i / n; pts.push([x - len * k * (0.55 + speed * 0.45), y + (1 - speed) * len * 0.55 * k * k + Math.sin(t * (5 + speed * 7) - k * 5 + seed) * (3 + 8 * k) * wind * 0.6]); }
-  const side = q => { c.beginPath(); pts.forEach((p, i) => c[i ? 'lineTo' : 'moveTo'](p[0], p[1] - w * (1 - i / n * 0.25) / 2 - q)); for (let i = n; i >= 0; i--) c.lineTo(pts[i][0] - (i === n ? 3 : 0), pts[i][1] + w * (1 - i / n * 0.25) / 2 + q); c.closePath(); };
-  c.lineJoin = 'round'; side(0); c.strokeStyle = INK; c.lineWidth = 4.6; c.stroke(); c.fillStyle = col; c.fill();
-  c.strokeStyle = 'rgba(255,255,255,.35)'; c.lineWidth = 1.6; c.beginPath(); pts.forEach((p, i) => c[i ? 'lineTo' : 'moveTo'](p[0], p[1] - w * 0.2)); c.stroke();
+  const wd = k => w * (0.8 + 0.35 * k), P = new Path2D(); pts.forEach((p, i) => P[i ? 'lineTo' : 'moveTo'](p[0], p[1] - wd(i / n) / 2)); const e = pts[n], q = wd(1) / 2; P.lineTo(e[0] + 7, e[1]); P.lineTo(e[0], e[1] + q); for (let i = n - 1; i >= 0; i--) P.lineTo(pts[i][0], pts[i][1] + wd(i / n) / 2); P.closePath();
+  c.lineJoin = c.lineCap = 'round'; c.strokeStyle = INK; c.lineWidth = 4.4; c.stroke(P); c.fillStyle = col; c.fill(P); c.save(); c.clip(P);
+  for (let i = 0; i < n; i++) { const d = pts[i + 1][1] - pts[i][1]; c.fillStyle = d > 0 ? 'rgba(20,6,50,' + Math.min(0.42, d * 0.07) + ')' : 'rgba(255,255,255,' + Math.min(0.38, -d * 0.06) + ')'; c.fillRect(pts[i + 1][0] - 0.5, Math.min(pts[i][1], pts[i + 1][1]) - w, pts[i][0] - pts[i + 1][0] + 1, w * 2 + 10); }
+  c.strokeStyle = 'rgba(20,6,50,.35)'; c.lineWidth = 3; c.beginPath(); pts.forEach((p, i) => c[i ? 'lineTo' : 'moveTo'](p[0], p[1] + wd(i / n) / 2 - 0.5)); c.stroke(); c.restore();
 };
 })(window);

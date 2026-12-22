@@ -2,7 +2,7 @@
 
 A side-scrolling lane defence game for phones and computers. Liran guards the Spirit Gate through 70 waves of zombies, with a second 30-wave campaign played as the undead.
 
-Plain HTML, Canvas 2D and JavaScript. No build step and no dependencies.
+Plain HTML, Canvas 2D and JavaScript. No build step and no dependencies to play or change the game. The pictures in `art/` are made by a small sculpting program in `tools/art/`, which you only need when you want new ones.
 
 ## Run it
 
@@ -32,14 +32,39 @@ Liran attacks by himself.
 | `js/data.js` | Prices, stats, waves and wording |
 | `js/core.js` | Saving and shared helpers |
 | `js/battle.js` | Battle rules, no drawing |
-| `js/art-*.js` | Characters, stages and drawing tools |
-| `js/render.js` | Battle view and icons |
+| `js/assets.js` | Loads the pictures in `art/` when they are needed |
+| `js/art-kit.js`, `js/cast.js` | The jointed puppets, and who wears what |
+| `js/stage.js` | The ten stages: layers, water, lamps, mist, gate and portal |
+| `js/render.js` | Battle view, effects and icons |
 | `js/ui.js`, `js/screens.js` | Controls and menus |
 | `js/pachinko.js`, `js/audio.js` | Pachinko, music and sounds |
 | `js/main.js` | Start-up, input and the main loop |
+
+## Pictures
+
+Everything you see was modelled in code as solid shapes, lit, outlined and baked to WebP. Nothing was traced or taken from another game.
+
+| Folder | Holds |
+| --- | --- |
+| `art/u/` | Characters: heads with four expressions, bodies, limbs, weapons |
+| `art/s/` | Stages, about 1 MB each, loaded one at a time |
+| `art/ui/` | Icons, frames, title, shop, world maps, pachinko |
+| `art/list.js` | Where each piece sits. Written by the tools |
+| `tools/art/` | The sculpting program: C++ and a few Python scripts |
+
+To change something, edit its source in `tools/art/` and bake it again (needs g++, Python 3, numpy, Pillow, scipy and OpenCV):
+
+```
+cd tools/art
+./build.sh stage valley   # one stage
+./build.sh cast           # all characters
+./build.sh ui             # icons, frames, shop, maps, pachinko
+```
+
+Colours of a stage are at the top of its block in `stages.cpp` or `stages2.h`. Faces and hair are in `heads*.cpp`, clothes in `bodies*.cpp`, weapons in `gearw.cpp`.
 
 Progress is saved in the browser. When the game runs as a claude.ai artifact it can also save to the player's account.
 
 ## Credits
 
-Gameplay is modelled on Samurai vs Zombies Defense. Artwork, names, wording and sound here are new. Fonts: Bangers, Knewave and Baloo 2, from Google Fonts.
+Gameplay is modelled on Samurai vs Zombies Defense. Artwork, names, wording and sound here are original. Fonts: Bangers, Knewave and Baloo 2, from Google Fonts.
