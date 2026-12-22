@@ -105,6 +105,7 @@ class View {
     this.parts = []; this.rings = []; this.words = []; this.corpses = []; this.bolts = []; this.stuck = []; this.say = []; this.shake = 0; this.flash = 0; this.flashC = '#fff'; this.hpSeen = b.hero.hp; this.gateMsg = 0; this.vig = 0; this.pop = {}; this.fly = [];
     const v = L.save[b.mode].up; this.heroOpt = b.mode === 'rising' ? { z: 1 } : L.heroLook(v);
   }
+  lift(x) { const q = (x - 935) / 235; return Math.abs(q) < 1 ? 9 * (1 - q * q) : 0; }      /* the bridge is arched */
   part(x, y, n, k, o) { o = o || {}; if (this.parts.length > 260) n = Math.min(n, 3); const cs = PCOL[k]; for (let i = 0; i < n; i++) { const a = o.a === undefined ? rnd() * 6.283 : o.a + (rnd() - 0.5) * (o.w || 1), s = (o.v || 160) * (0.35 + rnd() * 0.9); this.parts.push({ x: x + (rnd() - 0.5) * (o.sx || 14), y: y + (rnd() - 0.5) * (o.sy || 14), vx: Math.cos(a) * s, vy: Math.sin(a) * s, g: o.g === undefined ? 420 : o.g, t: 0, l: (o.l || 0.5) * (0.6 + rnd() * 0.7), r: (o.r || 5) * (0.5 + rnd() * 0.9), c: cs[Math.floor(rnd() * cs.length)], k: o.k || 0, grow: o.grow || 0, add: o.add }); } }
   ring(x, y, r, col, l, w, flat) { this.rings.push({ x, y, r, col, l: l || 0.35, w: w || 10, t: 0, flat }); }
   stars(x, y, n) { for (let i = 0; i < n; i++) { const a = rnd() * 6.283, v = 150 + rnd() * 190; this.parts.push({ k: 'star', x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 60, g: 260, t: 0, l: 0.45 + rnd() * 0.3, r: 13 + rnd() * 14, c: '#ffe62e', grow: 0, sp: (rnd() - 0.5) * 12 }); } }
@@ -127,6 +128,7 @@ class View {
         break;
       }
       case 'swing': break;
+      case 'stomp': this.part(e.x, Y - 2, 7, 'smoke', { v: 120, a: -PI / 2, w: 2.8, g: -20, r: 8, grow: 20, l: 0.42 }); this.part(e.x, Y - 2, 5, 'dirt', { v: 190, a: -PI / 2, w: 2, r: 3.6 }); big(3.5); break;
       case 'clash': this.part(e.x, Y - 60, 4, 'spark', { v: 200, r: 3, l: 0.2, add: 1 }); break;
       case 'slam': this.part(e.x, Y - 4, 12, 'dirt', { v: 240, a: -PI / 2, w: 2.2, r: 6 }); this.part(e.x, Y - 6, 7, 'smoke', { v: 90, g: -20, r: 15, grow: 26, l: 0.6 }); this.ring(e.x, Y, 120, 'rgba(255,240,200,.8)', 0.35, 9, 1); big(9); break;
       case 'boom': { const y = Y - (e.y || 40), r = e.r; this.ring(e.x, y, r * 1.15, '#fff2b0', 0.32, r * 0.3); this.ring(e.x, y, r * 0.8, '#ff8a2a', 0.26, r * 0.4); this.part(e.x, y, e.small ? 9 : 22, 'spark', { v: e.small ? 240 : 420, r: e.small ? 5 : 8, l: 0.5, add: 1 }); this.part(e.x, y, e.small ? 4 : 12, 'smoke', { v: 110, g: -60, r: e.small ? 13 : 22, grow: 34, l: 0.8 }); if (!e.small) { big(12); if (set.words) this.word(L.pick(['BOOM!', 'KABOOM!', 'KRAKOOM!']), e.x, y - 60, { size: 104, col: YEL, l: 1, vy: 24 }); } break; }
@@ -169,7 +171,7 @@ class View {
   step(dt, vw) {
     this.t += dt; const b = this.b, h = b.hero, ww = this.vw = vw / Z;
     for (const e of b.ev) { this.event(e); L.sound && L.sound.event(e, this); } b.ev.length = 0;
-    const want = L.clamp(h.x - ww / 2, W.left, W.len + 170 - ww), k = Math.min(1, dt * 7); this.dcam = (want - this.cam) * k; this.cam += this.dcam;
+    const want = L.clamp(h.x - ww / 2, W.left, W.len + 170 - ww), k = Math.min(1, dt * 10); this.dcam = (want - this.cam) * k; this.cam += this.dcam;
     this.shake *= Math.pow(0.02, dt); if (this.shake < 0.3) this.shake = 0; this.flash = Math.max(0, this.flash - dt * 2.2); this.vig = Math.max(0, this.vig - dt); this.gateMsg = Math.max(0, this.gateMsg - dt); if (this.S.ring) this.S.ring = Math.max(0, this.S.ring - dt * 0.5);
     for (const q in this.pop) { this.pop[q] -= dt; if (this.pop[q] <= 0) delete this.pop[q]; }
     const age = a => { for (let i = a.length - 1; i >= 0; i--) { a[i].t += dt; if (a[i].t >= a[i].l) a.splice(i, 1); } };
@@ -182,9 +184,9 @@ class View {
   }
 
   unit(c, u, x) {
-    const b = this.b, Y = A.GY + u.z * 1.02 - u.y, st = u._st || (u._st = { atk: {} }); st.anim = !u.alive ? 'die' : u.frozen > 0 ? 'idle' : u.anim; st.t = u.alive ? u.at : u.dieT; st.atk.t = u.atkT; st.atk.wind = u.wind; st.atk.end = u.atkD; st.combo = u.multi > 1 ? u.hits % 3 : u.uid % 3; st.x = u.x; st.col = null; st.spark = st.fire = null;
+    const b = this.b, Y = A.GY + u.z * 1.02 - u.y - this.lift(u.x), st = u._st || (u._st = { atk: {} }); st.anim = !u.alive ? 'die' : u.frozen > 0 ? 'idle' : u.anim; st.t = u.alive ? u.at : u.dieT; st.atk.t = u.atkT; st.atk.wind = u.wind; st.atk.end = u.atkD; st.combo = u.multi > 1 ? u.hits % 3 : u.uid % 3; st.x = u.x; st.col = null; st.spark = st.fire = null;
     if (u.multi > 1 && u.alive && u.atkT >= 0) { st.atk = { t: (u.atkT - (u.hits > 0 ? u.wind + (u.hits - 1) * 0.24 : 0)) + (u.hits > 0 ? 0.02 : 0), wind: u.hits ? 0.22 : u.wind, end: u.hits ? 0.4 : u.wind + 0.2 }; }
-    if (u.flash > 0 && (u.alive || u.dieT < 0.09)) { st.col = '#ffffff'; st.colA = 0.62; } else if (u.frozen > 0) { st.col = '#6ac8ff'; st.colA = 0.62; } else if (b.drowseT > 0 && u.team === 1) { st.col = '#5a6aff'; st.colA = 0.24; } else if (u.team === 0 && b.deathlessT > 0) { st.col = '#b04aff'; st.colA = 0.26 + Math.sin(this.t * 9) * 0.08; } else if (u.slowT > 0) { st.col = '#7ad0ff'; st.colA = 0.26; } else if (u.giant) { const k = { blade: '#c8d8e8', iron: '#ffc93f', pike: '#8a4ae8' }[u.id]; if (k) { st.col = k; st.colA = 0.32; } }
+    if (u.flash > 0 && (u.alive || u.dieT < 0.09)) { st.col = u.team ? '#ff3a2a' : '#ffffff'; st.colA = 0.4; } else if (u.frozen > 0) { st.col = '#6ac8ff'; st.colA = 0.62; } else if (b.drowseT > 0 && u.team === 1) { st.col = '#5a6aff'; st.colA = 0.24; } else if (u.team === 0 && b.deathlessT > 0) { st.col = '#b04aff'; st.colA = 0.26 + Math.sin(this.t * 9) * 0.08; } else if (u.slowT > 0) { st.col = '#7ad0ff'; st.colA = 0.26; } else if (u.giant) { const k = { blade: '#c8d8e8', iron: '#ffc93f', pike: '#8a4ae8' }[u.id]; if (k) { st.col = k; st.colA = 0.32; } }
     const opt = u.armed ? (u.id === 'farm' ? { w: 'sword' } : { gun: 1, t: 'g' }) : undefined;
     c.save(); c.translate(x, Y); const al = u.alive ? 1 : Math.max(0, 1 - Math.max(0, u.dieT - 0.42) * 2.6); c.globalAlpha = al;
     if (!u.fly || !u.alive) { c.fillStyle = 'rgba(12,6,24,.3)'; c.beginPath(); c.ellipse(0, u.y + 1, 30 * u.scale * (u.big ? 1.6 : u.horse ? 1.9 : 1), 7 * u.scale, 0, 0, 7); c.fill(); } else { c.fillStyle = 'rgba(12,6,24,.2)'; c.beginPath(); c.ellipse(0, u.y, 24, 6, 0, 0, 7); c.fill(); }
@@ -203,23 +205,40 @@ class View {
     if (u.hp < u.mhp - 0.5 || u.boss) { const hh = A.tall(u.id, u.scale), w = u.big ? 96 : 50, bx = x - w / 2, by = Math.max(UNDER, Y - hh - 10), q = L.clamp(u.hp / u.mhp, 0, 1); c.fillStyle = INK; c.fillRect(bx - 2.5, by - 2.5, w + 5, 11); c.fillStyle = '#3a2434'; c.fillRect(bx, by, w, 6); c.fillStyle = u.team ? '#ef3a2c' : '#5ad03a'; c.fillRect(bx, by, w * q, 6); c.fillStyle = 'rgba(255,255,255,.4)'; c.fillRect(bx, by, w * q, 2); }
   }
   arc(c, u, x, Y, K) { const p = (u.atkT - u.wind) / Math.max(0.05, u.atkD - u.wind); if (p < 0 || p > 0.6) return; const s = u.scale * (K.size || 1), a = 1 - p / 0.6; c.save(); c.translate(x, Y - 62 * s); if (u.face < 0) c.scale(-1, 1); c.globalAlpha = a * 0.75; c.globalCompositeOperation = 'lighter'; [[u.team ? '#ff9a4a' : '#6ab8ff', 34, 0.45], [u.team ? '#ffe0b0' : '#dff2ff', 20, 0.7], ['#ffffff', 8, 0.9]].forEach(q => { c.globalAlpha = a * q[2]; sickle(c, 88 * s, 84 * s, -2.0 + p * 1.5, 0.5 + p * 0.7, q[1] * s, q[0]); }); c.restore(); }
+  /* The light a blade leaves behind it follows the tip exactly: the cut is replayed a moment back in time and the path filled in. */
+  trail(c, h, fire, back) {
+    const t = h.atkT, k = h.combo, len = this.bladeLen || (this.bladeLen = 70), S = [[0.12, 0.25], [0.08, 0.2], [0.1, 0.32]][k], gone = 1 - L.clamp((t - S[1]) / 0.13, 0, 1); if (t < S[0] || gone <= 0) return;
+    const t1 = Math.min(t, S[1]), t0 = Math.max(S[0], t1 - (k === 2 ? 0.15 : 0.1)), n = k === 2 ? 22 : 14, P = [], cols = fire ? ['#ff5a0a', '#ffb03a', '#fff6d0'] : ['#3a8cff', '#a8e4ff', '#ffffff'];
+    for (let i = 0; i <= n; i++) {
+      const q = t0 + (t1 - t0) * i / n;
+      if (k === 2) { const a = A.spinAt(q), up = -66 - 10 * Math.sin((q - 0.1) / 0.2 * PI); P.push([[8, up], [8 + Math.cos(a) * 118, up + Math.sin(a) * 30 - Math.cos(a) * 9], Math.sin(a)]); } else { const r = A.bladeAt(k, q, len); P.push([r[0], r[1], 0]); }
+    }
+    c.save(); c.globalCompositeOperation = 'lighter';
+    [[0.3, 1.04, cols[0], 0.5], [0.58, 1.02, cols[1], 0.62], [0.86, 1, cols[2], 1]].forEach(([in_, out, col, al]) => {
+      c.fillStyle = col; for (let i = 0; i < n; i++) { const p = P[i], q = P[i + 1], w = i / n; if (k === 2 && (p[2] + q[2] < 0) !== !!back) continue; const g = u => (1 - (1 - in_) * Math.min(1, 0.25 + u)), e = (r, v) => [r[0][0] + (r[1][0] - r[0][0]) * v, r[0][1] + (r[1][1] - r[0][1]) * v], A1 = e(p, out), B1 = e(q, out), B2 = e(q, g(w + 1 / n)), A2 = e(p, g(w)); c.globalAlpha = al * gone * Math.pow((i + 1) / n, 1.3); c.beginPath(); c.moveTo(A1[0], A1[1]); c.lineTo(B1[0], B1[1]); c.lineTo(B2[0], B2[1]); c.lineTo(A2[0], A2[1]); c.fill(); }
+    }); c.restore();
+  }
   hero(c, x) {
-    const h = this.b.hero, Y = A.GY + 6, st = this.hst || (this.hst = { atk: {} }); st.anim = h.anim; st.t = h.anim === 'die' ? h.at : h.anim === 'atk' ? h.at : this.t; if (h.anim === 'run') st.t = this.t; st.atk.t = h.atkT; const sw = h.atk === 'sword'; st.atk.wind = sw ? 0.15 : 0.3; st.atk.end = sw ? 0.4 : 0.62; st.combo = h.combo; st.bow = !sw && h.anim === 'atk'; st.col = null;
-    if (h.flash > 0) { st.col = '#ff6a5a'; st.colA = 0.6; } else if (h.safe > 0) { st.col = '#fff6c0'; st.colA = 0.3 + 0.25 * Math.sin(this.t * 22); } else if (this.b.deathlessT > 0) { st.col = '#b04aff'; st.colA = 0.24; } else if (h.slowT > 0) { st.col = '#7ad0ff'; st.colA = 0.4; } else if (h.ghost) { st.col = '#8ae4ff'; st.colA = 0.55; }
-    c.save(); c.translate(x, Y); c.fillStyle = 'rgba(12,6,24,.32)'; c.beginPath(); c.ellipse(0, 1, 33, 8, 0, 0, 7); c.fill(); if (h.ghost) { c.globalAlpha = 0.68; c.translate(0, -8 + Math.sin(this.t * 3) * 5); } if (h.face < 0) c.scale(-1, 1); A.drawUnit(c, 'hero', this.heroOpt, st, 1); c.restore();
-    /* sword trail */
-    if (h.anim === 'atk' && sw && h.atkT > 0.11 && h.atkT < 0.3) { const p = (h.atkT - 0.11) / 0.19, fire = this.b.cfg.hero.swordLv >= 6, a = Math.sin(p * PI); c.save(); c.translate(x, Y - 64); if (h.face < 0) c.scale(-1, 1); if (h.combo === 1) c.scale(1, -1); c.globalCompositeOperation = 'lighter'; const flat = h.combo === 2; [[fire ? '#ff5a0a' : '#2a8cff', 46, 0.6], [fire ? '#ffb03a' : '#8adcff', 30, 0.8], ['#ffffff', 12, 1]].forEach(q => { c.globalAlpha = Math.min(1, a * 1.2) * q[2]; c.save(); c.translate(4, flat ? 6 : 0); sickle(c, 98, flat ? 34 : 92, -2.0 + p * 1.5, 0.35 + p * 1.0, q[1], q[0]); c.restore(); }); c.restore(); if (fire && rnd() < 0.6) this.part(h.x + h.face * 80, A.GY - 70, 1, 'spark', { v: 90, g: -160, r: 6, add: 1, sx: 50, sy: 70 }); }
+    const h = this.b.hero, Y = A.GY + 6 - this.lift(h.x), st = this.hst || (this.hst = { atk: {} }), sw = h.atk === 'sword', q = sw ? L.CUTS[h.combo] : L.DRAW, cut = h.anim === 'atk' && sw, fire = this.b.cfg.hero.swordLv >= 6; st.anim = h.anim; st.t = h.anim === 'die' ? h.at : h.anim === 'atk' ? h.at : this.t; st.atk.t = h.atkT; st.atk.wind = q.hit; st.atk.end = q.end; st.atk.cut = cut ? h.combo : undefined; st.combo = h.combo; st.bow = !sw && h.anim === 'atk'; st.col = null;
+    if (h.flash > 0) { st.col = '#ff5a4a'; st.colA = 0.4; } else if (h.safe > 0) { st.col = '#fff6c0'; st.colA = 0.3 + 0.25 * Math.sin(this.t * 22); } else if (this.b.deathlessT > 0) { st.col = '#b04aff'; st.colA = 0.24; } else if (h.slowT > 0) { st.col = '#7ad0ff'; st.colA = 0.4; } else if (h.ghost) { st.col = '#8ae4ff'; st.colA = 0.55; }
+    /* the shadow stays on the ground and shrinks while he is in the air */
+    const air = cut ? Math.max(0, -A.bladeUp(h.combo, h.atkT)) / 40 : 0, skid = h.anim === 'run' ? 0 : L.clamp((h.vx || 0) / L.RUN, -1, 1);
+    c.save(); c.translate(x, Y); c.fillStyle = 'rgba(12,6,24,.32)'; c.beginPath(); c.ellipse(0, 1, 33 * (1 - air * 0.3), 8 * (1 - air * 0.3), 0, 0, 7); c.fill(); if (h.ghost) { c.globalAlpha = 0.68; c.translate(0, -8 + Math.sin(this.t * 3) * 5); } if (skid) c.rotate(-skid * 0.16); if (h.face < 0) c.scale(-1, 1);
+    if (cut && h.combo === 2) this.trail(c, h, fire, true); A.drawUnit(c, 'hero', this.heroOpt, st, 1); if (cut) this.trail(c, h, fire, false); c.restore();
+    if (cut && fire && h.atkT > 0.12 && h.atkT < 0.3 && rnd() < 0.6) this.part(h.x + h.face * 80, A.GY - 70, 1, 'spark', { v: 90, g: -160, r: 6, add: 1, sx: 50, sy: 70 });
   }
   shot(c, s, x) {
-    const y = A.GY - s.y, f = s.kind === 'fire', ic = s.kind === 'ice', add = (col, X, r, a) => { c.save(); c.globalCompositeOperation = 'lighter'; c.globalAlpha = a; A.halo(c, X, 0, r, col); c.restore(); }; c.save(); c.translate(x, y); c.rotate(s.ang || 0); c.lineCap = 'round';
+    let y = A.GY - s.y - this.lift(s.x); if (s.high === undefined) s.high = s.by !== 'bow' && s.team === 0 && s.y > 200 ? s.y - 62 : 0;
+    if (s.high) { const k = L.clamp((s.y - 62) / s.high, 0, 1); x += (A.farX(x, this.vw) - x) * k; y += (A.farY(y) - y) * k; }      /* arrows from the towers fly out of the distance */
+    const f = s.kind === 'fire', ic = s.kind === 'ice', add = (col, X, r, a) => { c.save(); c.globalCompositeOperation = 'lighter'; c.globalAlpha = a; A.halo(c, X, 0, r, col); c.restore(); }; c.save(); c.translate(x, y); c.rotate(s.ang || 0); c.lineCap = 'round';
     if (s.kind === 'bullet') { trail(c, 'rgba(255,220,120,', 70, 5); add('#ffd86a', 4, 18, 0.9); }
     else if (s.kind === 'knife') { trail(c, 'rgba(220,235,255,', 46, 7); c.rotate(this.t * 26); A.put(c, A.piece('u/w', 'kunai')); }
     else { if (f || ic) { trail(c, f ? 'rgba(255,120,30,' : 'rgba(150,230,255,', 84, f ? 17 : 13); add(f ? '#ff9a2a' : '#8ae4ff', 16, f ? 46 : 38, 0.9); } else trail(c, 'rgba(255,255,255,', 58, 3); arrow(c, s.kind); if (f && rnd() < 0.7) this.part(s.x, y, 1, 'spark', { v: 30, g: -60, r: 5, l: 0.3, add: 1 }); }
     c.restore();
   }
   dropDraw(c, d, x) {
-    const y = A.GY + d.z * 0.5 - d.y, blink = d.life < 4 && Math.sin(d.life * 16) < -0.2; if (blink) return; const bob = d.y <= 0 ? Math.sin(d.t * 4) * 3 : 0;
-    c.fillStyle = 'rgba(12,6,24,.26)'; c.beginPath(); c.ellipse(x, A.GY + d.z * 0.5 + 2, 15, 4, 0, 0, 7); c.fill();
+    const up = this.lift(d.x), y = A.GY + d.z * 0.5 - d.y - up, blink = d.life < 4 && Math.sin(d.life * 16) < -0.2; if (blink) return; const bob = d.y <= 0 ? Math.sin(d.t * 4) * 3 : 0;
+    c.fillStyle = 'rgba(12,6,24,.26)'; c.beginPath(); c.ellipse(x, A.GY + d.z * 0.5 + 2 - up, 15, 4, 0, 0, 7); c.fill();
     if (d.type === 'coin') { c.save(); c.translate(x, y - 17 + bob); c.scale(Math.max(0.16, Math.abs(Math.cos(d.t * 4 + d.uid))), 1); A.icon(c, 'coin', 0, 0, d.v > 60 ? 40 : 32); c.restore(); }
     else if (d.type === 'gem') { c.fillStyle = 'rgba(120,240,255,.25)'; c.beginPath(); c.arc(x, y - 22 + bob, 28 + Math.sin(d.t * 5) * 4, 0, 7); c.fill(); A.icon(c, 'gem', x, y - 22 + bob, 42); }
     else if (d.type === 'ball') A.icon(c, 'balls', x, y - 16 + bob, 40); else if (d.type === 'flag') A.icon(c, 'flag', x, y - 26 + bob, 54); else { c.fillStyle = 'rgba(255,240,160,.28)'; c.beginPath(); c.arc(x, y - 28 + bob, 40 + Math.sin(d.t * 5) * 5, 0, 7); c.fill(); A.icon(c, 'present', x, y - 30 + bob, 64, { t: d.v }); }
@@ -241,8 +260,8 @@ class View {
     const b = this.b, S = this.S, cam = this.cam, t = this.t, Y = A.GY, sw = vw, near = () => { c.save(); c.scale(Z, Z); c.translate(0, -Y0); }; vw = this.vw = sw / Z; c.save();
     if (this.shake) c.translate((rnd() - 0.5) * this.shake, (rnd() - 0.5) * this.shake * 0.8);
     A.sceneSky(c, S, cam * Z, sw, 62); near(); A.sceneLane(c, S, cam, vw, t); A.sceneGate(c, S, cam, vw, t, b);
-    if (b.cfg.archers) for (let i = 0; i < (b.cfg.archersLv >= 4 ? 2 : 1); i++) { const x = W.towers[i] - cam; if (x > -90 && x < vw + 90) { this.tw = this.tw || [{ atk: {} }, { atk: {} }]; const st = this.tw[i], rest = b.archT[i]; st.anim = rest > 0.95 ? 'atk' : 'idle'; st.t = t + i; st.atk.t = 0.42 + (1.35 - rest); st.atk.wind = 0.42; st.atk.end = 0.82; if (rest < 0.42 && rest > 0) { st.anim = 'atk'; st.atk.t = 0.42 - rest; } c.save(); c.translate(x, A.GATEY - 200); A.drawUnit(c, b.mode === 'rising' ? 'zbow' : 'archer', undefined, st, 0.92); c.restore(); } }
-    A.sceneRails(c, S, cam);
+    if (b.cfg.archers) for (let i = 0; i < (b.cfg.archersLv >= 4 ? 2 : 1); i++) { const x = W.towers[i] - cam; if (x > -200 && x < vw + 200) { this.tw = this.tw || [{ atk: {} }, { atk: {} }]; const st = this.tw[i], rest = b.archT[i]; st.anim = rest > 0.95 ? 'atk' : 'idle'; st.t = t + i; st.atk.t = 0.42 + (1.35 - rest); st.atk.wind = 0.42; st.atk.end = 0.82; if (rest < 0.42 && rest > 0) { st.anim = 'atk'; st.atk.t = 0.42 - rest; } A.farBand(c, vw, () => { c.translate(x, A.GATEY - 200); A.drawUnit(c, b.mode === 'rising' ? 'zbow' : 'archer', undefined, st, 0.92); }); } }
+    A.sceneRails(c, S, cam, vw);
     for (const q of this.rings) if (q.flat) this.ringDraw(c, q, cam);
     for (const q of this.stuck) { const x = q.x - cam; if (x < -60 || x > vw + 60) continue; c.save(); c.globalAlpha = Math.min(1, (q.l - q.t) * 2); if (q.k === 'arrow') { c.translate(x, Y + q.z * 0.4); c.rotate(q.d > 0 ? 0.9 : 2.2); c.translate(-22, 0); arrow(c, q.kind); } else { const k = Math.min(1, q.t * 6), dn = Math.max(0, q.t - 1.1) * 2; c.beginPath(); c.rect(x - 90, Y - 160, 180, 168); c.clip(); for (const d of [-26, 4, 30]) { c.save(); c.translate(x + d, Y + 10 + (1 - k + dn) * 90 + (d === 4 ? 6 : 0)); c.scale(d < 0 ? 1 : -1, 1); c.rotate(Math.sin(t * 14 + d) * 0.12 - 0.1); A.icon(c, 'again', 0, -34, 92); c.restore(); } } c.restore(); }
     for (const f of b.fx) if (f.k === 'dragon') this.effect(c, f, f.x - cam);

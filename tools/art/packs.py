@@ -1,4 +1,4 @@
-# Packs one baked stage into three pictures (a: sky and strips, b: the lane, g/gg: gate set) and adds them to the list.
+# Packs one baked stage into pictures (a: sky and strips, g/gg: gate set) and adds them to the list. The lane itself is cut up by packlane.py.
 # usage: packs.py bake outdir manifest stage quality glowfile
 import sys, json, os, numpy as np
 from PIL import Image
@@ -36,8 +36,6 @@ def save(name, spots, qual):
 M = {}; tot = 0; sp = []; y = 0
 for k in ('sky', 'far', 'mid', 'near', 'fore'): sp.append((k, 0, y)); y += P[k][0].shape[0] + 3
 M[st + '_a'], s = save('a', sp, q); tot += s
-tw = P['lane0'][0].shape[1] + 3; th = max(P[f'lane{i}'][0].shape[0] for i in range(5)) + 3; sp = [(f'lane{i}', (i % 2) * tw, (i // 2) * th) for i in range(5)] + [('bridgef', tw, 2 * th)]
-M[st + '_b'], s = save('b', sp, q); tot += s
 for pre, nm in (('', 'g'), ('g_', 'gg')):
     if pre + 'gate' not in P: continue
     g, t, r, f, b, o = [P[pre + k][0] for k in ('gate', 'tower', 'rail', 'bellframe', 'bell', 'portal')]; x1 = max(g.shape[1], 0) + 3; x2 = x1 + o.shape[1] + 3; sp = [(pre + 'gate', 0, 0), (pre + 'portal', x1, 0), (pre + 'tower', x2, 0), (pre + 'rail', x2, t.shape[0] + 3), (pre + 'bellframe', x2 + max(t.shape[1], r.shape[1]) + 3, 0), (pre + 'bell', x2 + max(t.shape[1], r.shape[1]) + 3, f.shape[0] + 3)]

@@ -4,7 +4,12 @@
 'use strict';
 const L = G.LVZ, D = L.D;
 
-const W = L.WORLD = { len: 3400, left: -560, gate: 300, front: 400, bell: 484, bridge: [700, 1170], towers: [-204, 634], reach: [855, 1312], towerY: 238, heroMin: -120, heroMax: 3270, spawn: 3490, bowR: 640, swordR: 118 };
+const W = L.WORLD = { len: 3400, left: -560, gate: 300, front: 400, bell: 484, bridge: [700, 1170], towers: [-204, 634], reach: [855, 1312], towerY: 238, heroMin: -120, heroMax: 3270, spawn: 3490, bowR: 470, swordR: 132 };
+/* How the hero fights. Sword and bow each have their own beat, so he cuts, knocks them back, and has an arrow on the string while the blade recovers.
+   Three cuts: a jumping chop (one target, hard), a rising slash (everyone in front) and a spin (everyone around him).
+   hit: when it lands, end: when he is free again, main: what the target takes, more: what others in reach take. */
+const CUTS = L.CUTS = [{ hit: 0.2, end: 0.5, main: 1.25, more: 0.35 }, { hit: 0.15, end: 0.42, main: 1, more: 0.55 }, { hit: 0.18, end: 0.46, main: 0.9, more: 0.75 }];
+const DRAW = L.DRAW = { hit: 0.3, end: 0.58 }, BEAT = 1.5, SWORDX = 1.7, BOWX = 2.75, REEL = 0.5, RUN = L.RUN = 288;
 const SUPPORT = { heal: 1, buff: 1, smith: 1, gunsmith: 1, necro: 1 };
 
 /* ---------- what a wave is made of ---------- */
@@ -70,7 +75,7 @@ class Battle {
     const h = cfg.hero;
     this.hero = {
       hero: true, uid: UID++, id: 'hero', team: 0, x: cfg.bonus ? 950 : 250, z: 0, y: 0, hp: h.hp, mhp: h.hp, face: 1, scale: 1, r: W.swordR,
-      anim: 'idle', at: 0, atkT: -1, atk: '', cdT: 0, calm: 9, flash: 0, safe: 0, slowT: 0, ghost: !!cfg.bonus, alive: true, hitDone: false, combo: 0, moving: 0
+      anim: 'idle', at: 0, atkT: -1, atk: '', cdT: 0, swT: 0, bwT: 0, vx: 0, seq: 0, calm: 9, flash: 0, safe: 0, slowT: 0, ghost: !!cfg.bonus, alive: true, hitDone: false, combo: 0, moving: 0
     };
     this.gate = { hp: cfg.gate, mhp: cfg.gate, x: W.gate, flash: 0, touched: false, calm: 9 };
     this.lead = { lv: cfg.lead, pts: 0, spent: 0 }; this.lastIn = 0;
@@ -209,60 +214,60 @@ class Battle {
   /* ---------- the hero ---------- */
   stepHero(dt) {
     const h = this.hero; h.at += dt; h.calm += dt;
-    if (h.flash > 0) h.flash -= dt; if (h.safe > 0) h.safe -= dt; if (h.slowT > 0) h.slowT -= dt; if (h.cdT > 0) h.cdT -= dt;
+    if (h.flash > 0) h.flash -= dt; if (h.safe > 0) h.safe -= dt; if (h.slowT > 0) h.slowT -= dt; if (h.swT > 0) h.swT -= dt; if (h.bwT > 0) h.bwT -= dt;
     if (h.calm > 4 && h.hp > 0 && h.hp < h.mhp) h.hp = Math.min(h.mhp, h.hp + h.mhp * 0.022 * dt);
     const slow = h.slowT > 0 ? 0.55 : 1;
+    /* he is at full speed in a tenth of a second and stops with a short skid */
+    { const want = this.dir * RUN * slow, k = (this.dir ? 3000 : 3400) * dt; h.vx += L.clamp(want - h.vx, -k, k); if (h.vx) h.x = L.clamp(h.x + h.vx * dt, W.heroMin, W.heroMax); }
     if (this.dir) {
-      h.atkT = -1; h.face = this.dir; h.anim = 'run'; h.moving += dt;
-      h.x = L.clamp(h.x + this.dir * (this.dir > 0 ? 262 : 330) * slow * dt, W.heroMin, W.heroMax);
-      return;
+      if (h.atkT >= 0 && !h.hitDone) { if (h.atk === 'sword') h.swT = 0.08; else h.bwT = 0.08; }      /* a cut he broke off is not lost */
+      h.atkT = -1; h.face = this.dir; h.anim = 'run'; h.moving += dt; return;
     }
-    if (h.moving) { h.moving = 0; h.cdT = Math.min(h.cdT, 0.06); }
+    h.moving = 0;
     if (h.ghost || this.state !== 'fight') { h.anim = 'idle'; h.atkT = -1; if (this.state === 'won') h.anim = 'cheer'; return; }
     if (h.atkT >= 0) {
       h.atkT += dt * slow;
-      const sw = h.atk === 'sword', hit = sw ? 0.15 : 0.3, end = sw ? 0.4 : 0.62;
-      if (!h.hitDone && h.atkT >= hit) { h.hitDone = true; if (sw) this.heroSword(); else this.heroBow(); }
-      if (h.atkT >= end) { h.atkT = -1; h.anim = 'idle'; }
+      const sw = h.atk === 'sword', q = sw ? CUTS[h.combo] : DRAW;
+      if (!h.hitDone && h.atkT >= q.hit) { h.hitDone = true; if (sw) this.heroSword(); else this.heroBow(); }
+      if (h.atkT >= q.end) { h.atkT = -1; h.anim = 'idle'; }
       return;
     }
     h.anim = 'idle';
-    if (h.cdT > 0) return;
-    /* flyers first, then whatever is in reach of the sword, then the bow */
-    let fly = null, fd = W.bowR, near = null, nd = W.swordR, far = null, rd = W.bowR, back = null, bd = W.bowR * 0.7;
+    if (h.swT > 0 && h.bwT > 0) return;
+    /* flyers are for the bow; whatever is in reach is for the sword; everything else gets an arrow */
+    let fly = null, fd = W.bowR, near = null, nd = W.swordR, far = null, rd = W.bowR, back = null, bd = W.bowR * 0.8, crowd = 0, sides = 0;
     for (const u of this.units) {
       if (u.team !== 1 || !u.alive) continue;
       const dx = u.x - h.x, ad = Math.abs(dx);
       if (u.fly) { if (ad < fd) { fd = ad; fly = u; } }
       else {
         const m = u.big ? 34 : 0;
+        if (ad - m < W.swordR) { crowd++; sides |= dx < 0 ? 1 : 2; }
         if (ad - m < nd) { nd = ad - m; near = u; }
         if (dx > 0 && dx < rd) { rd = dx; far = u; }
         if (dx <= 0 && ad < bd) { bd = ad; back = u; }
       }
     }
-    const t = fly || near || far || back; if (!t) return;
+    let t = null, sw = false;
+    if (fly && h.bwT <= 0) t = fly; else if (near && h.swT <= 0) { t = near; sw = true; } else if (h.bwT <= 0) t = near || far || back;
+    if (!t) return;
     h.face = t.x >= h.x ? 1 : -1; h.tgt = t; h.hitDone = false; h.atkT = 0; h.at = 0; h.anim = 'atk';
-    if (!fly && near) { h.atk = 'sword'; h.cdT = 0.5; h.combo = (h.combo + 1) % 3; this.e('swing', { x: h.x }); }
-    else { h.atk = 'bow'; h.cdT = 0.92; }
+    if (sw) { h.atk = 'sword'; h.swT = BEAT; h.combo = sides === 3 || crowd > 2 ? 2 : h.seq++ % 3; this.e('swing', { x: h.x, k: h.combo }); }
+    else { h.atk = 'bow'; h.bwT = BEAT; }
   }
   crit(team, base) { return this.rnd() < base + (team === 0 && this.fxc.power ? 0.32 : 0); }
   heroSword() {
-    const h = this.hero, C = this.cfg.hero; let t = h.tgt;
-    if (!t || !t.alive || Math.abs(t.x - h.x) > W.swordR + 40 + (t.big ? 34 : 0)) {
-      t = null; let bd = W.swordR + 18;
-      for (const u of this.units) if (u.team === 1 && u.alive && !u.fly) { const d = (u.x - h.x) * h.face; if (d > -20 && d < bd) { bd = d; t = u; } }
-    }
-    if (!t) return;
-    const crit = this.crit(0, 0.08), fire = C.swordLv >= 6;
-    this.stat.heroHits++;
-    this.hurt(t, C.sword * (crit ? 2 : 1), { by: 'sword', crit, kb: 52, dirn: h.face, burn: fire ? C.sword * 0.22 : 0 });
-    if (fire) for (const u of this.units) if (u !== t && u.team === 1 && u.alive && !u.fly && Math.abs(u.x - t.x) < 74) this.hurt(u, C.sword * 0.4, { by: 'sword', kb: 20, dirn: h.face, burn: C.sword * 0.15 });
+    const h = this.hero, C = this.cfg.hero, q = CUTS[h.combo], spin = h.combo === 2, fire = C.swordLv >= 6, hit = [];
+    for (const u of this.units) { if (u.team !== 1 || !u.alive || u.fly) continue; const d = (u.x - h.x) * h.face, r = W.swordR + 22 + (u.big ? 34 : 0); if (spin ? Math.abs(d) < r : d > -24 && d < r) hit.push([u === h.tgt ? -1 : Math.abs(d), u]); }
+    if (h.combo === 0) this.e('stomp', { x: h.x + h.face * 26 });
+    if (!hit.length) return;
+    hit.sort((a, b) => a[0] - b[0]); this.stat.heroHits++; const crit = this.crit(0, 0.08), push = C.swordLv >= 4 ? 108 : 88;      /* a better blade knocks them further */
+    hit.forEach(([, u], i) => this.hurt(u, C.sword * SWORDX * (i ? q.more : q.main * (crit ? 2 : 1)), { by: 'sword', crit: crit && !i, kb: push * (i ? 0.75 : 1), reel: REEL, dirn: spin ? (u.x >= h.x ? 1 : -1) : h.face, burn: fire ? C.sword * (i ? 0.15 : 0.22) : 0 }));
   }
   heroBow() {
     const h = this.hero, C = this.cfg.hero, t = h.tgt; if (!t || !t.alive) return;
     const crit = this.crit(0, 0.08);
-    this.shoot({ x: h.x + h.face * 34, y: 92, team: 0, dmg: C.bow * (crit ? 2 : 1), crit, tgt: t, kind: C.bowLv >= 6 ? 'fire' : 'arrow', boom: C.bowLv >= 6 ? 88 : 0, sp: 900, by: 'bow' });
+    this.shoot({ x: h.x + h.face * 34, y: 92, team: 0, dmg: C.bow * BOWX * (crit ? 2 : 1), crit, tgt: t, kind: C.bowLv >= 6 ? 'fire' : 'arrow', boom: C.bowLv >= 6 ? 88 : 0, sp: 900, by: 'bow' });
     this.e('twang', { x: h.x });
   }
 
@@ -445,7 +450,7 @@ class Battle {
     }
     if (src.kb && !u.stiff && !u.boss && !u.giant) {
       const k = src.kb * (u.heavy ? 0.45 : 1); u.kv = (src.dirn || (u.team ? 1 : -1)) * Math.sqrt(2 * 620 * k);
-      if (k > 16) { u.stun = 0.2; if (u.atkT >= 0 && u.hits < u.multi) { u.atkT = -1; } }
+      if (k > 16) { u.stun = src.reel || 0.2; if (u.atkT >= 0 && u.hits < u.multi) { u.atkT = -1; } }
     }
     if (u.hp <= 0) this.kill(u, src);
   }
@@ -543,7 +548,7 @@ class Battle {
       this.shots.splice(i, 1);
       if (s.gate) { this.hurtGate(s.dmg); continue; }
       if (t.hero) { if (Math.abs(this.hero.x - s.tx) < 44) this.hurtHero(s.dmg, { freeze: s.freeze }); else this.e('stick', { x: s.tx, kind: s.kind, dirn: s.dirn }); continue; }
-      if (t.alive) { if (s.by === 'bow') this.stat.heroHits++; this.hurt(t, s.dmg, { by: s.by || 'tower', crit: s.crit, shot: 1, freeze: s.freeze, kb: s.by === 'bow' ? 5 : 0, dirn: s.dirn }); }
+      if (t.alive) { if (s.by === 'bow') this.stat.heroHits++; this.hurt(t, s.dmg, { by: s.by || 'tower', crit: s.crit, shot: 1, freeze: s.freeze, kb: s.by === 'bow' ? 14 : 0, dirn: s.dirn }); }
       else this.e('stick', { x: s.tx, kind: s.kind, dirn: s.dirn });
       if (s.boom) { this.e('boom', { x: s.tx, y: s.ty, r: s.boom, small: 1 }); for (const o of this.units) if (o !== t && o.team === 1 && o.alive && Math.abs(o.x - s.tx) < s.boom && Math.abs((o.fly || 0) - (t.fly || 0)) < 120) this.hurt(o, s.dmg * 0.55, { by: 'bow', kb: 8, dirn: Math.sign(o.x - s.tx) || 1 }); }
     }

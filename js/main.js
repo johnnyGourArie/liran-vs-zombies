@@ -30,7 +30,7 @@ L.fight = function (n, load) { const m = L.mode(), side = L.save[m]; side.load =
 L.fightBonus = function (n) { L.save.classic.bonus[n] = 1; L.store(); rec = { cfg: L.bonusCfg(n), stage: D.stageOf('classic', Math.min(70, n)) }; L.go('battle'); };
 const HINT = [
   ['move', b => b.time > 2.2, () => L.touch ? 'Hold the right side of the screen to run right, the left side to run left' : 'Hold D to run right and A to run left. The arrow keys work too', b => b.hero.moved > 0.9],
-  ['hit', b => b.units.some(u => u.team === 1 && u.x - b.hero.x < 620), () => 'Let go and stand still. Liran shoots and slashes by himself', b => b.stat.heroHits > 3],
+  ['hit', b => b.units.some(u => u.team === 1 && u.x - b.hero.x < L.WORLD.bowR), () => 'Let go and stand still. Liran shoots and slashes by himself', b => b.stat.heroHits > 3],
   ['loot', b => b.drops.some(d => d.t > 1), () => 'Run over coins to pick them up', b => b.got.coins > 0],
   ['abil', b => b.units.filter(u => u.team === 1 && u.alive && Math.abs(u.x - b.hero.x) < 330).length > 1 && b.abil.length > 0 && b.canUse(0), () => L.touch ? 'Tap the round button on the right to use your ability' : 'Press W or click the round button to use your ability', b => b.abil.some(a => a.cdT > 0)],
   ['ally', b => b.allies.length > 0 && b.canCall(0), () => L.touch ? 'Tap a portrait to call an ally. It costs leadership' : 'Press 1 or click a portrait to call an ally. It costs leadership', b => b.stat.called > 0],

@@ -106,6 +106,27 @@ function limb(ax, ay, bx, by, l1, l2, bend) {           /* where the elbow goes 
   return [ax + Math.cos(t) * l1, ay + Math.sin(t) * l1];
 }
 const E = L.ease, mixp = (a, b, t) => a + (b - a) * t;
+/* The hero's three cuts as key poses, played by A.pose when atk.cut is set.
+   time, hand x y, blade angle, up, lean, front leg, back leg, squash, other hand x y, step forward */
+const CUTKEYS = [
+  [[0, 16, -30, -112, 0, 0, 0, 0, 1, -14, -28, 0], [0.07, 4, -48, -92, 3, -0.12, 0.34, -0.34, 0.9, -4, -44, -4], [0.14, 2, -70, -34, -38, -0.24, 0.85, -0.7, 1.06, -5, -64, 6], [0.2, 42, -40, 100, -14, 0.28, 0.4, -0.75, 1.02, 34, -36, 18], [0.25, 34, -13, 144, 0, 0.42, 0.72, -0.62, 0.87, 27, -12, 24], [0.36, 33, -15, 138, 0, 0.36, 0.62, -0.5, 0.95, 26, -14, 24], [0.5, 16, -30, 248, 0, 0, 0, 0, 1, -14, -28, 0]],
+  [[0, 16, -30, 248, 0, 0, 0, 0, 1, -14, -28, 0], [0.06, -12, -16, 236, 2, 0.16, 0.3, -0.35, 0.91, 14, -34, -4], [0.1, 6, -6, 176, 0, 0.22, 0.5, -0.45, 0.94, 6, -40, 6], [0.15, 44, -40, 84, -5, 0.04, 0.45, -0.5, 1.03, -16, -36, 16], [0.21, 32, -68, 6, -12, -0.2, 0.2, -0.4, 1.07, -26, -30, 18], [0.29, 28, -68, -8, -4, -0.18, 0.26, -0.34, 1.03, -24, -30, 16], [0.42, 16, -30, -112, 0, 0, 0, 0, 1, -14, -28, 0]],
+  [[0, 16, -30, -112, 0, 0, 0, 0, 1, -14, -28, 0], [0.08, -6, -38, -96, 3, -0.08, 0.42, -0.42, 0.9, -22, -40, 0], [0.12, 40, -38, 92, -8, 0.06, 0.3, -0.5, 1.03, -30, -40, 4], [0.2, 44, -39, 90, -16, 0.05, 0.4, -0.6, 1.05, -34, -42, 6], [0.3, 40, -36, 94, 0, 0.14, 0.66, -0.55, 0.93, -30, -38, 8], [0.36, 34, -28, 112, 0, 0.16, 0.6, -0.5, 0.96, -26, -34, 8], [0.46, 16, -30, 248, 0, 0, 0, 0, 1, -14, -28, 0]]
+];
+const SPIN = [0.1, 0.3];      /* when he turns, and until when */
+const spinAt = t => Math.max(0, Math.min(1, (t - SPIN[0]) / (SPIN[1] - SPIN[0]))) * Math.PI * 2;
+function cutPose(P, k, t) {
+  const Q = CUTKEYS[k]; let i = 0; while (i < Q.length - 2 && t > Q[i + 1][0]) i++; const a = Q[i], b = Q[i + 1], u = L.clamp((t - a[0]) / (b[0] - a[0]), 0, 1), q = i === Q.length - 2 || i === 0 ? L.ease(u) : u, v = n => a[n] + (b[n] - a[n]) * q;
+  P.hx = v(1); P.hy = v(2); P.wa = v(3); P.up = v(4); P.lean = v(5); P.lf = v(6); P.lb = v(7); P.sy = v(8); P.sx = 1 / Math.sqrt(P.sy); P.gx = v(9); P.gy = v(10); P.dx = v(11); P.head = -P.lean * 0.3;
+  if (k === 2) { const c = Math.cos(spinAt(t)); P.turn = Math.abs(c) < 0.2 ? (c < 0 ? -0.2 : 0.2) : c; }
+  return P;
+}
+/* where the blade is at a moment of a cut: the hand and the tip, seen from between his feet */
+A.bladeAt = function (k, t, len) {
+  const P = cutPose({}, k, t), w = P.wa * Math.PI / 180, c = Math.cos(P.lean), s = Math.sin(P.lean), at = (x, y) => { x *= P.sx; y *= P.sy; return [P.dx + x * c - y * s, P.up + HIP + x * s + y * c]; };
+  return [at(P.hx, P.hy), at(P.hx + Math.sin(w) * len, P.hy - Math.cos(w) * len)];
+};
+A.bladeUp = (k, t) => cutPose({}, k, t).up; A.spinAt = spinAt; A.SPIN = SPIN;
 /* Pose from what the unit is doing. h: front hand, g: back hand, wa: weapon angle (0 up, 90 forward), all relative to the hips. */
 A.pose = function (kind, anim, t, atk, combo) {
   const P = { bob: 0, lean: 0, head: 0, lf: 0, lb: 0, up: 0, hx: 16, hy: -30, gx: -14, gy: -28, wa: -112, ga: 12, draw: 0, trail: 0, sx: 1, sy: 1 };
@@ -123,11 +144,14 @@ A.pose = function (kind, anim, t, atk, combo) {
   } else if (anim === 'walk' || anim === 'run') {
     const run = anim === 'run', f = t * (run ? 14 : 7.4), s = Math.sin(f), am = run ? 0.95 : 0.52;
     P.lf = s * am; P.lb = -s * am; P.up = -Math.abs(Math.cos(f)) * (run ? 7 : 3.2); P.lean = run ? 0.2 : 0.05; P.head = Math.sin(f * 2) * 0.03 - P.lean * 0.4;
-    P.hx += -s * (run ? 7 : 3.5); P.gx += s * (run ? 9 : 4.5); if (run && kind === 'sword') { P.hx = 4 - s * 5; P.hy = -24; P.wa = -104 + s * 4; }
+    P.hx += -s * (run ? 7 : 3.5); P.gx += s * (run ? 9 : 4.5); if (run && kind === 'sword') {      /* low and leaning into it, blade trailing behind */
+      P.lean = 0.44 + Math.sin(f * 2) * 0.03; P.head = -0.2 + Math.sin(f * 2) * 0.03; P.up = -Math.abs(Math.cos(f)) * 9 + 3; P.lf = s * 1.15 + 0.12; P.lb = -s * 1.15 + 0.12; P.hx = -12 + s * 3; P.hy = -33 + Math.cos(f * 2) * 2; P.wa = -128 + s * 5; P.gx = -6 + s * 15; P.gy = -28 - Math.abs(s) * 5;
+    }
     if (kind === 'claw') { P.hy += Math.sin(f) * 3; P.gy += Math.cos(f) * 3; }
   } else if (anim === 'hit') { P.lean = -0.24; P.head = -0.16; P.hx -= 8; P.lf = 0.3; P.lb = -0.2; }
   else if (anim === 'die') { const q = Math.min(1, t * 2.4); P.lean = -1.5 * E(q); P.up = -Math.sin(q * Math.PI) * 26; P.hx = 26; P.hy = -50; P.gx = 6; P.gy = -60; P.lf = 0.5; P.lb = 0.1; P.wa = -40; P.fall = q; }
   else if (anim === 'cast') { const q = Math.min(1, t / 0.7), k = Math.sin(q * Math.PI); if (kind === 'drum') { const b = Math.sin(t * 17); P.hy = -34 - Math.max(0, b) * 16; P.gy = -34 - Math.max(0, -b) * 16; P.up = -Math.abs(b) * 2; } else if (kind === 'pipe') { P.hx = 23; P.hy = -46; P.gx = 18; P.gy = -40; P.wa = 118; P.head = Math.sin(t * 5) * 0.07; P.lean = Math.sin(t * 2.6) * 0.05; } else { P.hx = mixp(P.hx, 16, k); P.hy = mixp(P.hy, -78, k); P.wa = mixp(P.wa, 12, k); P.gx = mixp(P.gx, 24, k); P.gy = mixp(P.gy, -58, k); P.head = -k * 0.12; P.lean = -k * 0.06; } }
+  else if (anim === 'atk' && atk.cut !== undefined) cutPose(P, atk.cut, atk.t);
   else if (anim === 'atk') {
     const w = atk.wind, p = atk.t < w ? atk.t / w : 1 + Math.min(1, (atk.t - w) / Math.max(0.05, atk.end - w)), a = E(Math.min(1, p / 0.72)), b = p > 0.72 ? E(Math.min(1, (p - 0.72) / 0.36)) : 0, c = p > 1.3 ? E((p - 1.3) / 0.7) : 0;
     P.lf = 0.35 * b * (1 - c); P.lb = -0.3 * b * (1 - c);
@@ -160,6 +184,7 @@ function face(K, st) {
 A.puppet = function (c, K, st) {
   const P = A.pose(K.kind || 'sword', st.anim, st.t, st.atk || {}, st.combo), put = A.putter(c, st), al = K.arm || 19, ox = K.sx || 16, hy = HIP, sy = SHO, ny = NECK;
   c.save(); if (K.size && K.size !== 1) c.scale(K.size, K.size);
+  if (P.dx) c.translate(P.dx, 0); if (P.turn !== undefined) c.scale(P.turn, 1);
   c.translate(0, P.up); if (P.fall !== undefined) c.translate(0, hy * 0.2 * P.fall);
   if (K.under) K.under(c, st, P, put);
   if (K.leg) for (const q of [[-K.lx, P.lb, 1], [K.lx, P.lf]]) { c.save(); c.translate(q[0], hy); if (P.fall) c.rotate(P.lean * 0.9); c.rotate(-q[1]); put(q[2] ? A.shaded(K.leg) : K.leg); c.restore(); }

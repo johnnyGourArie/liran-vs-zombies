@@ -34,7 +34,7 @@ Liran attacks by himself.
 | `js/battle.js` | Battle rules, no drawing |
 | `js/assets.js` | Loads the pictures in `art/` when they are needed |
 | `js/art-kit.js`, `js/cast.js` | The jointed puppets, and who wears what |
-| `js/stage.js` | The ten stages: layers, water, lamps, mist, gate and portal |
+| `js/stage.js` | The ten stages: near, path and far layers that slide at their own speed, water, lamps, mist, gate and portal |
 | `js/render.js` | Battle view, effects and icons |
 | `js/ui.js`, `js/screens.js` | Controls and menus |
 | `js/pachinko.js`, `js/audio.js` | Pachinko, music and sounds |
@@ -62,6 +62,12 @@ cd tools/art
 ```
 
 Colours of a stage are at the top of its block in `stages.cpp` or `stages2.h`. Faces and hair are in `heads*.cpp`, clothes in `bodies*.cpp`, weapons in `gearw.cpp`.
+
+## How a fight feels
+
+These numbers are at the top of `js/battle.js`: `W.swordR` and `W.bowR` are how far Liran reaches, `BEAT` is the time between two cuts or two arrows, `CUTS` holds the three sword cuts, `RUN` is his speed. How the cuts look is in `CUTKEYS` in `js/art-kit.js`.
+
+In `js/pachinko.js`, `WHEEL` is what a spin can bring and how likely it is, and `WING` is how wide the way into Zed's skull is.
 
 Progress is saved in the browser. When the game runs as a claude.ai artifact it can also save to the player's account.
 

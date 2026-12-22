@@ -6,7 +6,7 @@
 #   ./build.sh stages          all ten stages
 #   ./build.sh ui              icons, frames, title, pachinko, shop and both world maps
 set -e; A=../../art; mkdir -p out $A/u $A/s $A/ui; make -s all
-stage() { ./stagebake -r 1.5 -s 2 -o out/$1 $1; python3 packs.py out/$1 $A/s $A/list.js $1 80 out/glow_$1; }
+stage() { ./stagebake -r 1.5 -s 2 -o out/$1 $1; python3 packs.py out/$1 $A/s $A/list.js $1 80 out/glow_$1; python3 packlane.py out/$1 $A/s $A/list.js $1 80; }
 case "$1" in
   cast) if [ -n "$2" ]; then ./bake -d -o out/look "$2"; else ./bake -s 3 -o out/cast; python3 pack.py out/cast $A/u $A/list.js u 86; fi ;;
   stage) stage "$2" ;;

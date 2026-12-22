@@ -1,5 +1,5 @@
 /* Stages. Each one was sculpted and painted as one long picture (see tools/art); here it is put together and brought to life:
-   distant layers slide slower than near ones, lamps flicker, water glints, light swirls in the gate, and snow, petals or embers drift past. */
+   the far bank, the path and the near bank slide at their own speed like in a real camera, lamps flicker, water glints, light swirls in the gate, and snow, petals or embers drift past. */
 (function (G) {
 'use strict';
 const L = G.LVZ, A = L.A, W = L.WORLD, LIST = G.LVZ_ART || {}, PI = Math.PI;
@@ -36,20 +36,30 @@ function glints(id) { const r = L.rng(id.length * 77 + 5), a = []; for (let i = 
 function strip(c, s, y, cam, vw, sp, off) { if (!s || s.none) return; let x = -((cam * sp + off) % s.w); if (x > 0) x -= s.w; for (; x < vw; x += s.w) if (x + s.w > 0) c.drawImage(s.c, s.sx, s.sy, s.sw, s.sh, x, y + s.oy, s.w + 1, s.h); }
 const at = (c, s, x, y, r) => { if (!s || s.none) return; if (r) { c.save(); c.translate(x, y); c.rotate(r); A.put(c, s); c.restore(); } else c.drawImage(s.c, s.sx, s.sy, s.sw, s.sh, x + s.ox, y + s.oy, s.w, s.h); };
 
+/* Depth. The path is where the fight is and moves with the camera. What stands behind it is seen smaller and slides slower, the bank in front larger and faster,
+   all about the middle of the screen, so things line up when they pass it. */
+const FAR = A.FAR = 0.86, NEAR = 1.16, FARY = GY - 45, NEARY = GY + 44;
+const band = (c, vw, f, y, draw) => { c.save(); c.translate(vw / 2, y); c.scale(f, f); c.translate(-vw / 2, -y); draw(vw / 2 - vw / 2 / f, vw / 2 + vw / 2 / f); c.restore(); };
+A.farBand = (c, vw, draw) => band(c, vw, FAR, FARY, draw);
+A.farX = (x, vw) => vw / 2 + (x - vw / 2) * FAR; A.farY = y => FARY + (y - FARY) * FAR;      /* where something on the far bank ends up */
 A.sceneSky = function (c, S, cam, vw, lift) {
   const s = S.A('sky'); if (s.none) { c.fillStyle = S.th.night ? '#141433' : '#8cc8ee'; c.fillRect(-20, -20, vw + 40, 760); } else c.drawImage(s.c, s.sx, s.sy, s.sw, s.sh, -(((cam + 900) * 0.02) % 200) - 2, -4, Math.max(1600, vw + 210), 524);
-  strip(c, S.A('far'), 446 - lift, cam, vw, 0.1, 0); strip(c, S.A('mid'), 474 - lift, cam, vw, 0.24, 300);
+  strip(c, S.A('far'), 446 - lift, cam, vw, 0.1, 0); strip(c, S.A('mid'), 474 - lift, cam, vw, 0.26, 300);
 };
 A.sceneBack = function (c, S, cam, vw) { A.sceneSky(c, S, cam, vw, 0); A.sceneLane(c, S, cam, vw, 0); };
+const tiles = (c, S, n, cam, x0, x1) => { for (let i = 0; i < 5; i++) { const s = S.B(n + i); if (!s.none && s.ox - cam < x1 && s.ox + s.w - cam > x0) at(c, s, -cam, GY); } };
 A.sceneLane = function (c, S, cam, vw, t) {
-  strip(c, S.A('near'), 486, cam, vw, 0.5, 100);
-  for (let i = 0; i < 5; i++) { const s = S.B('lane' + i); if (!s.none && s.ox - cam < vw && s.ox + s.w - cam > 0) at(c, s, -cam, GY); }
-  /* light on the water, or heat in the lava */
-  if (RIVER.x1 - cam > 0 && RIVER.x0 - cam < vw) {
-    t = t || 0; const g = S.th.glint; if (S.th.lava) { const a = 0.10 + 0.07 * Math.sin(t * 1.7); c.save(); c.globalCompositeOperation = 'lighter'; c.globalAlpha = a; halo(c, 937 - cam, 660, 210, '#ff7a20'); c.restore(); }
-    c.lineCap = 'round'; for (const q of S.glint) { const k = Math.sin(t * q.s + q.p); if (k <= 0.05) continue; const dx = Math.sin(t * 0.4 + q.p) * q.v; c.strokeStyle = 'rgba(' + g + ',' + (k * 0.7).toFixed(2) + ')'; c.lineWidth = 1.2 + k * 1.5; c.beginPath(); c.moveTo(q.x - cam + dx - q.w * k * 0.5, q.y); c.lineTo(q.x - cam + dx + q.w * k * 0.5, q.y); c.stroke(); }
-  }
+  strip(c, S.A('near'), 486, cam, vw, 0.56, 100); t = t || 0; const river = RIVER.x1 - cam > -60 && RIVER.x0 - cam < vw + 60;
+  band(c, vw, FAR, FARY, (x0, x1) => { tiles(c, S, 'back', cam, x0, x1); if (river) glint(c, S, cam, t, 0); });
+  tiles(c, S, 'path', cam, 0, vw);
+  band(c, vw, NEAR, NEARY, (x0, x1) => { tiles(c, S, 'front', cam, x0, x1); if (river) glint(c, S, cam, t, 1); });
+  if (river) at(c, S.B('bridgeb'), -cam, GY);
 };
+/* light on the water, or heat in the lava */
+function glint(c, S, cam, t, low) {
+  if (S.th.lava && low) { c.save(); c.globalCompositeOperation = 'lighter'; c.globalAlpha = 0.10 + 0.07 * Math.sin(t * 1.7); halo(c, 937 - cam, 660, 210, '#ff7a20'); c.restore(); }
+  c.lineCap = 'round'; for (const q of S.glint) { if ((q.y > 540) !== !!low) continue; const k = Math.sin(t * q.s + q.p); if (k <= 0.05) continue; const dx = Math.sin(t * 0.4 + q.p) * q.v; c.strokeStyle = 'rgba(' + S.th.glint + ',' + (k * 0.7).toFixed(2) + ')'; c.lineWidth = 1.2 + k * 1.5; c.beginPath(); c.moveTo(q.x - cam + dx - q.w * k * 0.5, q.y); c.lineTo(q.x - cam + dx + q.w * k * 0.5, q.y); c.stroke(); }
+}
 
 /* a soft round light, painted once per colour */
 const halos = {};
@@ -74,7 +84,7 @@ A.swirl = function (c, x, y, R, cols, t, k) {
 const LIGHT = { live: ['#eaffff', '#4ac8f0', '#1f4aa8'], hurt: ['#fff4d0', '#f0c050', '#8a5a20'], worse: ['#ffe0d0', '#f0785a', '#7a2230'], grave: ['#e8ff9a', '#6ad03a', '#1c4a2a'], way: ['#f0ffb0', '#9a4ae0', '#2a1040'], wayR: ['#ffffff', '#6ab8ff', '#20407a'] };
 const CRACK = [[-96, -214, 1], [84, -236, -1], [-116, -96, 1], [112, -118, -1], [-40, -252, 1], [58, -34, -1]];
 A.sceneGate = function (c, S, cam, vw, t, b) {
-  const gx = W.gate - cam, y = GATEY, see = (x, r) => x > -r && x < vw + r;
+  const gx = W.gate - cam, y = GATEY, m = vw * 0.09, see = (x, r) => x > -r - m && x < vw + r + m; A.farBand(c, vw, () => {
   if (see(W.towers[0] - cam, 130)) at(c, S.G('tower'), W.towers[0] - cam, y);
   if (see(gx, 230)) {
     const hurt = b ? 1 - b.gate.hp / b.gate.mhp : 0, dead = b && b.gate.hp <= 0, X = gx + (b && b.gate.flash > 0 ? Math.sin(t * 80) * 4 : 0), g = S.G('gate');
@@ -84,12 +94,13 @@ A.sceneGate = function (c, S, cam, vw, t, b) {
   }
   if (b && b.cfg.bell && see(W.bell - cam, 90)) { at(c, S.G('bellframe'), W.bell - cam, y + 6); at(c, S.G('bell'), W.bell - cam, y - 136, Math.sin(t * 7) * 0.5 * Math.max(0, S.ring || 0) + Math.sin(t * 1.1) * 0.012); }
   if (see(W.towers[1] - cam, 130)) at(c, S.G('tower'), W.towers[1] - cam, y);
+  });
   const px = W.len + 30 - cam; if (px < vw + 230) { c.save(); c.globalCompositeOperation = 'lighter'; c.globalAlpha = 0.4 + 0.08 * Math.sin(t * 2.3); halo(c, px, y - 130, 260, S.rising ? '#4a8aff' : '#8a3ae0'); c.restore(); A.swirl(c, px, y - 132, 146, S.rising ? LIGHT.wayR : LIGHT.way, -t * 1.2, 0.66); at(c, S.G('portal'), px, y + 6); }
 };
 const at2 = (c, s, x, y) => c.drawImage(s.c, x + s.ox, y + s.oy, s.w, s.h);
-A.sceneRails = function (c, S, cam) { for (const x of W.towers) if (x - cam > -130) at(c, S.G('rail'), x - cam, GATEY - 203); };
+A.sceneRails = function (c, S, cam, vw) { A.farBand(c, vw, () => { for (const x of W.towers) if (x - cam > -240) at(c, S.G('rail'), x - cam, GATEY - 203); }); };
 A.sceneFront = function (c, S, cam) { at(c, S.B('bridgef'), -cam, GY); };
-A.sceneRocks = function (c, S, cam, vw, y) { strip(c, S.A('fore'), y === undefined ? 742 : y, cam, vw, 1.22, 200); };
+A.sceneRocks = function (c, S, cam, vw, y) { strip(c, S.A('fore'), y === undefined ? 742 : y, cam, vw, 1.62, 200); };
 
 /* mist and sunbeams are two small pictures, stretched */
 let fogs = {}, beam = {};
@@ -98,8 +109,8 @@ function beamOf(col) { let s = beam[col]; if (s) return s; s = beam[col] = A.can
 /* everything that shines, on top of the fighters */
 A.sceneGlow = function (c, S, cam, vw, t) {
   c.save(); if (S.th.fog) { const f = fogOf(S.th.fog); for (const q of [[0.9, 16, 402, 0.75], [1.12, -11, 560, 0.5]]) { let x = -((cam * q[0] + t * q[1]) % 1024 + 1024) % 1024; c.globalAlpha = q[3] * (S.th.fogK || 1); for (; x < vw; x += 1024) c.drawImage(f, x, q[2], 1025, 150); } }
-  c.globalCompositeOperation = 'lighter'; for (const q of S.glow) { const X = q.x - cam; if (X < -q.r || X > vw + q.r) continue; c.globalAlpha = 0.30 + 0.05 * Math.sin(t * q.s + q.p) + 0.03 * Math.sin(t * 13 + q.p * 3); halo(c, X, q.y, q.r * 0.72, q.c); }
-  const gx = W.gate - cam; if (gx > -260 && gx < vw + 260) { c.globalAlpha = (S.th.night ? 0.42 : 0.2) + 0.05 * Math.sin(t * 2); halo(c, gx, GATEY - 138, 210, S.rising ? '#7aff4a' : '#4ac8f0'); }
+  c.globalCompositeOperation = 'lighter'; A.farBand(c, vw, (x0, x1) => { for (const q of S.glow) { const X = q.x - cam; if (X < x0 - q.r || X > x1 + q.r) continue; c.globalAlpha = 0.30 + 0.05 * Math.sin(t * q.s + q.p) + 0.03 * Math.sin(t * 13 + q.p * 3); halo(c, X, q.y, q.r * 0.72, q.c); }
+  const gx = W.gate - cam; if (gx > -260 && gx < vw + 260) { c.globalAlpha = (S.th.night ? 0.42 : 0.2) + 0.05 * Math.sin(t * 2); halo(c, gx, GATEY - 138, 210, S.rising ? '#7aff4a' : '#4ac8f0'); } });
   c.restore();
 };
 A.sceneRays = function (c, S, vw, t) { if (!S.th.rays) return; c.save(); c.globalCompositeOperation = 'lighter'; const b = beamOf(S.th.rays); for (let i = 0; i < 2; i++) { c.globalAlpha = 0.34 + 0.12 * Math.sin(t * 0.5 + i * 2); c.drawImage(b, (i ? vw * 0.42 : vw * -0.06) + Math.sin(t * 0.13 + i) * 30, -10, vw * 0.62, 560); } c.restore(); };

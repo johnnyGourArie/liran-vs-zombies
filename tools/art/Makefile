@@ -1,5 +1,5 @@
 CXX = g++ -O3 -march=native -ffast-math -fopenmp -w
-SRC = heads1.cpp heads2.cpp heads3.cpp bodies1.cpp bodies2.cpp gearw.cpp beasts.cpp icons.cpp kit.cpp logo.cpp
+SRC = heads1.cpp heads2.cpp heads3.cpp bodies1.cpp bodies2.cpp gearw.cpp beasts.cpp icons.cpp kit.cpp logo.cpp pachi.cpp
 all: bake stagebake
 bake: main.o $(SRC:.cpp=.o)
 	$(CXX) $^ -o $@
