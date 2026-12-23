@@ -311,7 +311,7 @@ D.LEAD = { cap: [50, 80, 105, 130], cost: [25, 50, 75], rate: [1, 1.3, 1.65, 2.0
 
 /* ---------- pay ---------- */
 D.waveCoins = function (mode, w, lv) {
-  const base = mode === 'rising' ? 200 + 120 * w + 7 * w * w : 170 + 56 * w + 1.65 * w * w;
+  const base = mode === 'rising' ? 260 + 156 * w + 9 * w * w : 220 + 73 * w + 2.15 * w * w;
   return base * (1 + 0.12 * ((lv || 1) - 1));
 };
 

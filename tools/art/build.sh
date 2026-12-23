@@ -19,9 +19,9 @@ case "$1" in
   cast) if [ -n "$2" ]; then ./bake -d -o out/look "$2"; else ./bake -s 3 -o out/cast; python3 pack.py out/cast $A/u $A/list.js u 86; fi ;;
   stage) stage "$2" ;;
   stages) for s in valley night snow frost blossom ruins ember abyss cavern marsh; do stage $s; done ;;
-  ui) python3 masks.py; ./bake -r 1.9 -s 3 -o out/ic ic/; ./bake -r 1.7 -s 3 -o out/kit kit/; ./bake -s 3 -o out/pk pk/; ./bake -s 3 -o out/logo logo/
+  ui) python3 masks.py; ./bake -r 1.9 -s 3 -o out/ic ic/; ./bake -r 1.7 -s 3 -o out/kit kit/; ./bake -s 3 -o out/pk pk/; ./bake -s 3 -o out/pkb pkb/; ./bake -s 3 -o out/logo logo/
       for k in ic kit pk logo; do python3 pack.py out/$k $A/ui $A/list.js ui 88; done; python3 tex.py $A/ui/tex.webp $A/list.js
-      ./stagebake -r 1.55 -s 2 -o out/shop shop; ./stagebake -r 1.5 -s 2 -o out/over over; ./stagebake -r 1.5 -s 2 -o out/overz overz; for k in shop over overz; do python3 packui.py out/$k $A/ui $A/list.js 82; done ;;
+      ./stagebake -r 1.55 -s 2 -o out/shop shop; ./stagebake -r 1.5 -s 2 -o out/over over; ./stagebake -r 1.5 -s 2 -o out/overz overz; for k in shop over overz pkb; do python3 packui.py out/$k $A/ui $A/list.js 83; done ;;
   models) mkdir -p out/m; if [ -n "$2" ]; then case "$2" in hero*) O="-d 1.6 -f 1.35" ;; w*) O="-d 1.15" ;; ic*) O="-d 0.8" ;; *) O="" ;; esac; ./mesh $O out/m "$2"; python3 pack3.py out/m $A/m "$2"; else ./cast3.sh out/m; python3 pack3.py out/m $A/m; fi ;;
   field) field "$2" ;;
   fields) for s in valley night snow frost blossom ruins ember abyss cavern marsh; do field $s; done ;;

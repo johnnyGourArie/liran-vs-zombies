@@ -7,5 +7,6 @@ stagebake: stages.cpp stages2.h over.h props.h scene.h gear.h body.h kit.h
 	$(CXX) stages.cpp -o $@
 %.o: %.cpp kit.h body.h gear.h outfit.h props.h
 	$(CXX) -c $< -o $@
+pachi.o: pins.h
 clean:
 	rm -rf *.o bake stagebake out
