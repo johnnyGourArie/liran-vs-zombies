@@ -59,13 +59,13 @@ D.AB = {
 };
 
 /* ---------- allies ----------
-   r reach, cd seconds between attacks, sp walking speed, k what kind of fighter */
+   lead what a call costs, wait seconds until he can be called again (see D.waitOf), r reach, cd seconds between attacks, sp walking speed, k what kind of fighter */
 D.AL = {
   classic: {
     farm: { name: 'Farmhand', lead: 5, unlock: 2, desc: 'No training, plenty of heart. Best in crowds.', hp: [37, 50, 70, 100, 140, 188, 265, 370, 550, 845], dmg: [11, 15, 19, 30, 38, 55, 76, 107, 151, 220], cost: [0, 275, 850, 1850, 3700, 5900, 7850, 10000, 14000, 20000], r: 66, cd: 1.0, sp: 84 },
     blade: { name: 'Blade Guard', lead: 10, unlock: 4, desc: 'Steady soldier with sword and shield. Holds the line.', hp: [197, 282, 390, 512, 665, 865, 1119, 1452, 1741, 2100], dmg: [9, 12, 17, 22, 29, 36, 43, 60, 73, 83], cost: [0, 700, 1350, 4200, 9000, -8, -14, -18, -22, -26], r: 74, cd: 0.95, sp: 70 },
-    pike: { name: 'Pike Guard', lead: 10, unlock: 5, desc: 'Jabs over the front line. Fragile up close.', hp: [42, 54, 80, 110, 150, 215, 303, 417, 627, 942], dmg: [20, 29, 41, 59, 84, 122, 170, 233, 330, 460], cost: [0, 750, 1500, 4500, 9500, -10, -16, -20, -24, -28], r: 148, cd: 1.35, sp: 70 },
-    archer: { name: 'Archer', lead: 10, unlock: 6, desc: 'Long reach, thin skin. Shoots flyers first.', hp: [29, 40, 59, 85, 113, 165, 230, 320, 480, 719], dmg: [12, 17, 24, 32, 45, 64, 83, 94, 119, 140], cost: [0, 750, 1500, 4500, 9500, -12, -18, -22, -26, -30], r: 440, cd: 1.5, sp: 66, k: 'shoot' },
+    pike: { name: 'Pike Guard', lead: 15, unlock: 5, desc: 'Jabs over the front line. Fragile up close.', hp: [42, 54, 80, 110, 150, 215, 303, 417, 627, 942], dmg: [20, 29, 41, 59, 84, 122, 170, 233, 330, 460], cost: [0, 750, 1500, 4500, 9500, -10, -16, -20, -24, -28], r: 148, cd: 1.35, sp: 70 },
+    archer: { name: 'Archer', lead: 10, wait: 3, unlock: 6, desc: 'Long reach, thin skin. Shoots flyers first.', hp: [29, 40, 59, 85, 113, 165, 230, 320, 480, 719], dmg: [12, 17, 24, 32, 45, 64, 83, 94, 119, 140], cost: [0, 750, 1500, 4500, 9500, -12, -18, -22, -26, -30], r: 440, cd: 1.5, sp: 66, k: 'shoot' },
     iron: { name: 'Iron Guard', lead: 30, unlock: 14, desc: 'A walking wall. Slow to swing, slower to fall.', hp: [802, 1037, 1350, 1760, 2280, 2973, 3860, 4635, 5560, 6675], dmg: [15, 21, 25, 34, 40, 51, 61, 70, 88, 105], cost: [0, 1500, 3000, 5800, 14500, -14, -20, -26, -30, -34], r: 84, cd: 1.7, sp: 50, area: 1, kb: 14 },
     monk: { name: 'Healer Monk', lead: 40, unlock: 15, desc: 'Mends allies, Liran and the gate.', hp: [200, 235, 280, 320, 420, 475, 550, 650, 720, 795], dmg: [45, 52, 60, 70, 85, 100, 130, 170, 250, 340], cost: [0, -18, -18, -20, -20, -20, -24, -24, -24, -30], r: 300, cd: 2.6, sp: 58, k: 'heal' },
     general: { name: 'General Boaz', lead: 55, unlock: 17, one: 1, desc: 'The old legend. Nobody has ever moved him.', hp: [2450, 3200, 4200, 5350, 7000, 9150, 11150, 14450, 17300, 28000], dmg: [29, 35, 40, 50, 60, 65, 75, 80, 87, 93], cost: [0, -20, -20, -24, -24, -24, -30, -30, -30, -40], r: 116, cd: 0.9, sp: 62, area: 1, kb: 26 },
@@ -80,7 +80,7 @@ D.AL = {
     crawl: { name: 'Crawler', lead: 2, desc: 'Half the body, twice the hurry.', hp: [8, 12, 17, 25, 35, 45, 65, 83, 112, 211], dmg: [12, 30, 50, 65, 75, 100, 124, 158, 195, 245], cost: [0, 1500, 3000, 6000, 12000, 24000, 48000, 96000, 192000, 384000], r: 56, cd: 1.1, sp: 110 },
     zed: { name: 'Shambler', lead: 5, unlock: 4, desc: 'Average fighter, once you ignore the smell.', hp: [257, 410, 529, 663, 832, 1052, 1431, 1797, 2215, 2510], dmg: [9, 12, 17, 22, 29, 36, 43, 60, 73, 83], cost: [0, 700, 2100, 6300, 18900, -10, -14, -20, -26, -32], r: 68, cd: 1.0, sp: 62 },
     zpike: { name: 'Spear Shambler', lead: 15, unlock: 5, desc: 'Hits very hard, thinks very little.', hp: [31, 40, 60, 82, 112, 161, 227, 312, 470, 706], dmg: [40, 58, 82, 118, 168, 244, 340, 466, 660, 920], cost: [0, 750, 2500, 7500, 20000, -15, -20, -25, -30, -35], r: 148, cd: 1.35, sp: 62 },
-    zbow: { name: 'Bow Shambler', lead: 10, unlock: 6, desc: 'The only undead who learned to aim.', hp: [29, 50, 75, 103, 127, 198, 302, 407, 500, 666], dmg: [12, 20, 24, 32, 45, 64, 83, 94, 119, 140], cost: [0, 1500, 3000, 6000, 12000, -20, -25, -30, -35, -40], r: 440, cd: 1.5, sp: 60, k: 'shoot' },
+    zbow: { name: 'Bow Shambler', lead: 10, wait: 3, unlock: 6, desc: 'The only undead who learned to aim.', hp: [29, 50, 75, 103, 127, 198, 302, 407, 500, 666], dmg: [12, 20, 24, 32, 45, 64, 83, 94, 119, 140], cost: [0, 1500, 3000, 6000, 12000, -20, -25, -30, -35, -40], r: 440, cd: 1.5, sp: 60, k: 'shoot' },
     ghost: { name: 'Ghost Swordsman', lead: 10, unlock: 7, desc: 'Every cut slows the living down.', hp: [323, 412, 675, 1000, 1456, 1876, 2226, 2987, 3450, 4000], dmg: [20, 30, 40, 59, 75, 98, 125, 150, 175, 220], cost: [0, 3000, 6000, 12000, 24000, -20, -30, -40, -50, -60], r: 82, cd: 1.15, sp: 118, slow: 2 },
     zrider: { name: 'Grave Rider', lead: 50, unlock: 11, desc: 'A dead rider on a dead horse. Still faster than you.', hp: [355, 425, 545, 660, 850, 1025, 1230, 1475, 1620, 1800], dmg: [85, 110, 145, 185, 240, 315, 440, 615, 850, 1285], cost: [0, 3000, 6500, 11000, 19500, -16, -22, -28, -32, -36], r: 170, cd: 1.6, sp: 150, horse: 1 },
     hag: { name: 'Hex Hag', lead: 30, unlock: 13, desc: 'Stitches the undead back together with green fire.', hp: [200, 235, 280, 320, 420, 475, 550, 650, 720, 795], dmg: [23, 25, 30, 35, 42, 50, 75, 85, 125, 170], cost: [0, -18, -18, -20, -20, -20, -24, -24, -24, -30], r: 300, cd: 1.6, sp: 58, k: 'heal' },
@@ -305,9 +305,11 @@ D.STAGENAME = { valley: 'Green Valley', night: 'Lantern Night', snow: 'Snow Pass
 D.stageOf = function (mode, wave) { if (mode === 'classic' && wave > 20 && wave < 26) return 'frost'; const a = D.STAGE[mode]; return a[Math.min(a.length - 1, Math.floor((wave - 1) / 10))]; };
 
 /* ---------- leadership ---------- */
-/* cap: most points held at each level. cost: points the next level takes. Read off frames of the original's bar
-   (levels 1, 2 and 4 are measured, the level 3 cost and the rates above level 1 are estimates). */
-D.LEAD = { cap: [50, 80, 105, 130], cost: [25, 50, 75], rate: [1, 1.3, 1.65, 2.05] };
+/* cap: most points held at each level. cost: points the next level takes. rate: points a second.
+   Read off the original's bar, only the cost of level 4 is a guess. */
+D.LEAD = { cap: [50, 80, 105, 130], cost: [25, 50, 75], rate: [1, 2, 2.5, 3] };
+/* how long an ally takes to get ready again after he was called: a quarter of a second for each point he costs, unless he has a wait of his own */
+D.waitOf = def => def.wait || Math.max(1, def.lead * 0.25);
 
 /* ---------- pay ---------- */
 D.waveCoins = function (mode, w, lv) {

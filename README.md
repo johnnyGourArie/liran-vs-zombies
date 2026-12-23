@@ -61,6 +61,7 @@ Every wave has quiet stretches and one to four big attacks, marked with flags on
 | `js/ui.js`, `js/screens.js` | Controls and menus |
 | `js/pachinko.js`, `js/audio.js` | Pachinko, music and sounds |
 | `js/main.js` | Start-up, input and the main loop |
+| `tools/test/` | Pretend players that play whole campaigns, to see how hard the game is |
 
 ## Pictures
 
@@ -94,7 +95,7 @@ Colours of a stage are at the top of its block in `stages.cpp` or `stages2.h`. F
 
 ## How a fight feels
 
-The numbers are at the top of `js/battle.js`:
+The numbers are at the top of `js/battle.js`. Prices, waiting times and leadership are in `js/data.js`:
 
 | Name | What it sets |
 | --- | --- |
@@ -110,6 +111,19 @@ The numbers are at the top of `js/battle.js`:
 | `TUNE` | How hard it is. `hard` is everything at once: 1.2 is a fifth harder, 0.8 a fifth easier. `wave` holds one number for every wave, `boss` does the same for bosses, `cap` for captains |
 | `L.mercy` | A little help for whoever is stuck: from the third loss of the same wave on, its monsters are 5% weaker each time, a quarter at most |
 | `W.swordR`, `W.bowR`, `RUN` | How far Liran reaches, and how fast he runs |
+| `BEAT`, `OWN` | How often he strikes by himself, and how hard compared with your own cuts |
+| `D.LEAD`, `D.waitOf` | Leadership points a second at each level, and how long an ally takes until he can be called again |
+
+### Checking the difficulty
+
+After changing any of these numbers, let the pretend players loose on it. They fight, shop and try again like a person would, and tell you how many waves they won on the first try and what they earned (needs Node.js, takes a few minutes):
+
+```
+node tools/test/campaign.js                         # an average player, six campaigns of 70 waves
+node tools/test/campaign.js --skill 0.85            # a very good one
+node tools/test/campaign.js --mode rising           # the second campaign
+node tools/test/campaign.js --game ../old-copy      # another copy of the game, to compare with
+```
 
 How the cuts look is in `HERO` in `js/rig.js` for 3D and in `CUTKEYS` in `js/art-kit.js` for the flat view. The camera is `camera()` in `js/view3.js`.
 

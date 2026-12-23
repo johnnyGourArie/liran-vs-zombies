@@ -5,7 +5,7 @@
 const L = G.LVZ, D = L.D;
 
 const W = L.WORLD = { len: 3400, left: -560, gate: 300, front: 400, bell: 484, bridge: [700, 1170], towers: [-204, 634], reach: [855, 1312], towerY: 238, heroMin: -120, heroMax: 3270, spawn: 3490, bowR: 470, swordR: 132 };
-/* How the hero fights. Left alone he cuts and shoots by himself, each with its own beat. In the player's hands the sword does far more:
+/* How the hero fights. Left alone he cuts and shoots by himself, once every BEAT seconds, each blow OWN times as strong as one of the player's. In the player's hands the sword does far more:
    a tap is a cut, and well-timed taps chain into four: chop, backhand, spin, and a leaping finisher. The next one has to come on the beat (BEATS): too early and he
    loses his footing, too late and the chain is over, right on it and the cut bites far deeper. A swipe is a move that costs one of three charges:
    sideways he dashes through everyone, up he throws them into the air and goes up after them (cuts then carry on up there), down he slams the ground. A cut begun just before a blow lands turns it aside.
@@ -15,7 +15,7 @@ const CUTS = L.CUTS = [
   { hit: 0.16, free: 0.31, end: 0.46, main: 1, more: 0.85, push: 56, pop: 0, stop: 0.06, round: 1 }, { hit: 0.3, free: 0.5, end: 0.7, main: 2.4, more: 1.5, push: 96, pop: 330, stop: 0.11, smash: 1, round: 1, r: 168 }
 ];
 const MOVES = L.MOVES = { dash: { end: 0.34, free: 0.2, main: 1.5, go: 250 }, rise: { hit: 0.12, end: 0.46, free: 0.26, main: 1.4, pop: 640 }, slam: { hit: 0.16, end: 0.56, free: 0.36, main: 1.8, pop: 270, r: 185 } };
-const DRAW = L.DRAW = { hit: 0.3, end: 0.58 }, BEAT = 1.5, SWORDX = 1.7, BOWX = 2.75, REEL = 0.36, RUN = L.RUN = 288, PARRY = L.PARRY = 0.2, FALL = 1700;
+const DRAW = L.DRAW = { hit: 0.3, end: 0.58 }, BEAT = 1, OWN = 0.69, SWORDX = 1.7, BOWX = 2.75, REEL = 0.36, RUN = L.RUN = 330, PARRY = L.PARRY = 0.2, FALL = 1700;
 /* at: when, after a cut began, the next one is due. soon, late: how far off a tap may be and still chain. sweet: how close it has to be to be perfect */
 const BEATS = L.BEATS = { at: [0.41, 0.39, 0.48], soon: 0.13, late: 0.22, sweet: 0.075 };
 /* how many of his cuts they take before they have had enough and strike back, by build */
@@ -408,7 +408,7 @@ class Battle {
     if (h.man) this.clearShots(h.x + h.face * 50, 95); if (!hit.length) return; hit.sort((a, b) => a[0] - b[0]);
     if (h.man) this.score(h.sweet); if (h.man && h.sky > 18) { h.airHits++; h.skyV = Math.max(h.skyV, 235); hit.forEach(([, u], i) => this.blow(u, i ? Math.max(0.7, q.more) : q.main, { kb: u.h > 10 ? 7 : 20, pop: 250, dirn: h.face, stop: q.stop + 0.01, poise: 12, side: i })); return; }
     if (h.man) { const top = q.smash && h.keen > 2 ? 1.3 : 1; if (top > 1) this.e('flawless', { x: h.x }); hit.forEach(([, u], i) => this.blow(u, (i ? q.more : q.main) * top, { kb: q.push * (i ? 0.8 : 1), pop: q.pop || (u.h > 10 ? 260 : 0), dirn: q.round ? (u.x >= h.x ? 1 : -1) : h.face, stop: q.stop, smash: q.smash, poise: q.smash ? 42 : 9, reel: q.smash ? 0.8 : 0, side: i })); return; }
-    this.stat.heroHits++; const crit = this.crit(0, 0.08), push = C.swordLv >= 4 ? 108 : 88, A = [[1.25, 0.35], [1, 0.55], [0.9, 0.75]][h.combo];      /* a better blade knocks them further */
+    this.stat.heroHits++; const crit = this.crit(0, 0.08), push = C.swordLv >= 4 ? 108 : 88, A = [[1.25, 0.35], [1, 0.55], [0.9, 0.75]][h.combo].map(v => v * OWN);      /* a better blade knocks them further */
     this.stopT = Math.max(this.stopT, 0.03); hit.forEach(([, u], i) => this.hurt(u, C.sword * SWORDX * (i ? A[1] : A[0] * (crit ? 2 : 1)), { by: 'sword', crit: crit && !i, kb: push * (i ? 0.75 : 1), reel: REEL, dirn: q.round ? (u.x >= h.x ? 1 : -1) : h.face, burn: fire ? C.sword * (i ? 0.15 : 0.22) : 0 }));
   }
   riseHit(q) { const h = this.hero; let up = 0, n = 0; for (const u of this.units) { if (u.team !== 1 || !u.alive || u.y > 170) continue; const d = (u.x - h.x) * h.face; if (d > -40 && d < 158 + (u.big ? 34 : 0)) { if (!n++) this.score(); this.blow(u, q.main, { kb: 5, pop: q.pop, dirn: h.face, stop: 0.07, smash: 1, poise: 26 }); if (u.vy > 300 || u.fly) up = 1; } } if (up) { h.skyV = 575; h.sky = Math.max(h.sky, 1); h.airHits = 0; } this.clearShots(h.x + h.face * 50, 110); }
@@ -425,7 +425,7 @@ class Battle {
   heroBow() {
     const h = this.hero, C = this.cfg.hero, t = h.tgt; if (!t || !t.alive) return;
     const crit = this.crit(0, 0.08);
-    this.shoot({ x: h.x + h.face * 34, y: 92, team: 0, dmg: C.bow * BOWX * (crit ? 2 : 1), crit, tgt: t, kind: C.bowLv >= 6 ? 'fire' : 'arrow', boom: C.bowLv >= 6 ? 88 : 0, sp: 900, by: 'bow' });
+    this.shoot({ x: h.x + h.face * 34, y: 92, team: 0, dmg: C.bow * BOWX * OWN * (crit ? 2 : 1), crit, tgt: t, kind: C.bowLv >= 6 ? 'fire' : 'arrow', boom: C.bowLv >= 6 ? 88 : 0, sp: 900, by: 'bow' });
     this.e('twang', { x: h.x });
   }
 
@@ -798,7 +798,7 @@ class Battle {
   isOut(i) { const a = this.allies[i]; return !!a && a.def.one && this.units.some(u => u.team === 0 && u.alive && u.id === a.id && !u.giant); }
   call(i) {
     if (!this.canCall(i)) return false;
-    const a = this.allies[i]; this.lead.pts -= a.def.lead; a.cdT = 0.5; this.addAlly(a.id, a.lv);
+    const a = this.allies[i]; this.lead.pts -= a.def.lead; a.cdT = D.waitOf(a.def); this.addAlly(a.id, a.lv);
     this.stat.called++; this.stat.calledIds[a.id] = 1; this.e('call', { x: W.gate + 20, id: a.id }); return true;
   }
   canUse(i) { const a = this.abil[i]; return !!a && this.state === 'fight' && a.cdT <= 0 && this.hero.hp > 0; }
