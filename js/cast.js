@@ -95,6 +95,6 @@ A.look = function (id, opt) {
   else { const m = MAP[id] || [id, {}]; q = (LOOK[m[0]] || LOOK.farm)(Object.assign({}, m[1], opt)); if (GSIZE[id]) q.size *= GSIZE[id]; }
   if (A.artOf(id, opt).every(A.artReady)) looks.set(k, q); return q;
 };
-A.units = { MAP, FMAP, LOOK, FREE };
+A.units = { MAP, FMAP, LOOK, FREE, GSIZE };
 A.clearLooks = () => looks.clear();
 })(window);

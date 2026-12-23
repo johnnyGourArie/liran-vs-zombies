@@ -5,3 +5,8 @@ tools/art/out/
 tools/art/*.o
 tools/art/bake
 tools/art/stagebake
+tools/art/lib/
+tools/art/o3/
+tools/art/mesh
+tools/art/stage3
+__pycache__/

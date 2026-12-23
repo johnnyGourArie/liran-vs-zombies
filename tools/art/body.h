@@ -2,6 +2,12 @@
 #pragma once
 #include "kit.h"
 typedef std::function<void(V3, Hit&)> Map;
+#ifdef LVZ_MESH
+#include "mesh.h"
+#define TO_MODEL (MESH != nullptr)
+#else
+#define TO_MODEL false
+#endif
 typedef std::function<void(Surf&)> Paint;
 
 /* ---------- materials ---------- */
@@ -47,7 +53,7 @@ inline Face mood(Face f, int e) { f.expr = e; if (!e) return f;
   if (e == 2) { if (f.eye == E_OPEN || f.eye == E_LASH) f.eye = E_SHUT; f.by += 1.5f; f.bs = -.6f; if (f.mouth == M_ZOM) f.drop += 3; else if (f.mouth != M_NONE && f.mouth != M_TUSK) f.mouth = M_GRIT; }
   if (e == 3 && (f.eye == E_OPEN || f.eye == E_LASH)) f.eye = E_SHUT; return f; }
 struct Head { Face f; Rot Ry_, Tx_; Tube bl, br; V3 eN, eF; std::vector<V3> ut, lt; bool open; V2 ms; F mtop;
-  Head(const Face& g) : f(g), Ry_(-rad(g.yaw)), Tx_(rad(g.tilt)) {
+  Head(const Face& g) : f(g), Ry_(-rad(TO_MODEL ? 0 : g.yaw)), Tx_(rad(TO_MODEL ? 0 : g.tilt)) {
     F s = f.bs, y = f.by + 8.5f + (1 - s) * 2.2f, l = f.bl; auto B = [&](F k) { return Tube({v3(k * 4.2f, y - (s - 1) * 1.2f, 34.5f), v3(k * 12 * l, y + 4.7f - (1 - s) * 1.8f, 34), v3(k * 19 * l, y + 6.1f - (1 - s) * 3.4f, 29.5f), v3(k * 26 * l, y + 2.5f - (1 - s) * 4.4f, 21)}, {2.6f * f.bt, 3.5f * f.bt, 3.0f * f.bt, 1.2f * f.bt}); }; bl = B(-1); br = B(1);
     eN = v3(-f.ex, f.ey, f.ez); eF = v3(f.ex, f.ey, f.ez); open = f.mouth == M_GRIN || f.mouth == M_SHOUT || f.mouth == M_GRIT || f.mouth == M_ZOM || f.mouth == M_TUSK;
     ms = f.mouth == M_GRIN ? v2(13 * f.mw, 9.5f) : f.mouth == M_SHOUT ? v2(9.5f * f.mw, 8.6f) : f.mouth == M_GRIT ? v2(13 * f.mw, 5.4f) : f.mouth == M_ZOM ? v2(14.5f * f.mw, 7 + f.drop * .5f) : v2(17 * f.mw, 5.5f + f.drop * .5f); mtop = f.mouth == M_GRIN ? 2.4f : f.mouth == M_SHOUT ? 7.2f : 9;
@@ -108,12 +114,20 @@ typedef std::function<void(V3, Hit&)> Extra;
 struct Shot { F res = 3; int ss = 2; bool draft = false; std::string only; bool want(const std::string& n) const { return only.empty() || n.compare(0, only.size(), only) == 0; } };
 extern Shot SHOT;
 inline void bakeHead(Out& o, const std::string& name, const Face& f, std::vector<Mat> mats, Extra hat = nullptr, Frame fr = {-62, -20, 74, 112}, const char* moods = "0123", const Light& L = Light()) {
+#ifdef LVZ_MESH
+  if (MESH) { if (!SHOT.want(name)) return; std::vector<MapF> mp; std::vector<std::vector<Mat>> ms; for (int e = 0; e < 4; e++) { auto H = std::make_shared<Head>(mood(f, e)); std::vector<Mat> m = mats; if ((int)m.size() < X0) m.resize(X0); Mat hair = m[HAIR]; H->mats(m); m[HAIR] = hair; for (size_t i = X0; i < mats.size(); i++) m[i] = mats[i]; mp.push_back([H, &hat](V3 p, Hit& h) { V3 q = H->loc(p); H->map(q, h); if (hat) hat(q, h); }); ms.push_back(m); MESH->hold.push_back(H); } Frame g = fr; g.x0 = std::min(fr.x0, -64.f) - 40; g.x1 = std::max(fr.x1, 72.f) + 20; g.y0 -= 12; g.y1 += 10; g.z0 = -124; g.z1 = 74; MESH->head(name + "/head", mp, ms, g, v3(-f.C.x, 0, 2)); return; }
+#endif
+
   if (!SHOT.want(name)) return; if (SHOT.draft) moods = "0"; for (const char* c = moods; *c; c++) { Head H(mood(f, *c - '0')); std::vector<Mat> m = mats; if ((int)m.size() < X0) m.resize(X0); Mat hair = m[HAIR]; H.mats(m); m[HAIR] = hair; for (size_t i = X0; i < mats.size(); i++) m[i] = mats[i]; Map mp = [&](V3 p, Hit& h) { V3 q = H.loc(p); H.map(q, h); if (hat) hat(q, h); }; fr.res = SHOT.res; fr.ss = SHOT.ss; o.put(name + "/head" + (*c == '0' ? "" : *c == '1' ? ".s" : *c == '2' ? ".h" : ".b"), render(mp, m, fr, L)); } }
-inline void bake(Out& o, const std::string& name, const Map& mp, const std::vector<Mat>& m, Frame fr, const Light& L = Light()) { if (!SHOT.want(name)) return; fr.res = SHOT.res; fr.ss = SHOT.ss; o.put(name, render(mp, m, fr, L)); }
+inline void bake(Out& o, const std::string& name, const Map& mp, const std::vector<Mat>& m, Frame fr, const Light& L = Light()) {
+#ifdef LVZ_MESH
+  if (MESH) { if (SHOT.want(name)) MESH->piece(name, mp, m, fr); return; }
+#endif
+ if (!SHOT.want(name)) return; fr.res = SHOT.res; fr.ss = SHOT.ss; o.put(name, render(mp, m, fr, L)); }
 
 /* ---------- cloth and armour helpers. a = angle round the body, 0 at the front ---------- */
 struct Bod { F w = 1, dz = .74f, belly = 0; F yaw = 28;
-  V3 loc(V3 p) const { return ry(p, -rad(yaw)); }
+  V3 loc(V3 p) const { return TO_MODEL ? p : ry(p, -rad(yaw)); }
   F d(V3 q, F o = 0) const { V3 r = {1 / w, 1, 1 / w}; V3 s = q * r; F a = ell(s - v3(0, 67, 0), v3(21 + o, 13.5f + o, 14 + o)); F b = ell(s - v3(0, 48, belly * .5f), v3(17.5f + belly + o, 15 + o, 13 + belly * .8f + o)); F c = ell(s - v3(0, 37, 0), v3(18.5f + belly * .4f + o, 9 + o, 13.5f + o)); F e = smin(smin(a, b, 9), c, 8); e = smin(e, cap(s, v3(0, 72, 0), v3(0, 80, 1), 8 + o), 6); return e * .92f; } };
 inline F ang(V3 q, F f = .74f) { return atan2f(q.x, q.z / f); }
 inline F skirtD(V3 q, F y0, F y1, F r0, F r1, F f = .76f, F pl = 11, F amp = .9f, F rag = 0) { V3 s = {q.x, q.y, q.z / f}; F a = atan2f(s.x, s.z), t = sat((y0 - q.y) / (y0 - y1)); F R = mix(r0, r1, t) + amp * t * sinf(a * pl); F hem = y1; if (rag > 0) hem += rag * (noise(v3(a * 3.2f, 3, 1)) * 1.5f - .35f + .6f * fabsf(fractf(a * 2.2f) - .5f)); F d = (sqrtf(s.x * s.x + s.z * s.z) - R) * .78f; d = smax(d, q.y - y0, 1.5f); return smax(d, hem - q.y, 1.2f); }

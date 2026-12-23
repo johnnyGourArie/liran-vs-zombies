@@ -13,8 +13,9 @@
 @font-face { font-family: "Baloo 2"; font-weight: 700; src: url("fonts/baloo2-700.woff2") format("woff2"); font-display: block; }
 @font-face { font-family: "Baloo 2"; font-weight: 800; src: url("fonts/baloo2-800.woff2") format("woff2"); font-display: block; }
 html, body { margin: 0; height: 100%; background: #120818; overflow: hidden; overscroll-behavior: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
-#game { position: fixed; inset: 0; display: block; touch-action: none; outline: none; }
-#load { position: fixed; inset: 0; display: grid; place-items: center; background: #120818; color: #ffe9b8; font: 700 20px/1.4 "Baloo 2", "Trebuchet MS", sans-serif; }
+#game { position: fixed; inset: 0; display: block; touch-action: none; outline: none; z-index: 1; }
+#deep { position: fixed; left: 0; top: 0; display: none; transform-origin: 0 0; pointer-events: none; }
+#load { position: fixed; inset: 0; z-index: 3; display: grid; place-items: center; background: #120818; color: #ffe9b8; font: 700 20px/1.4 "Baloo 2", "Trebuchet MS", sans-serif; }
 #load[hidden], #sheet[hidden] { display: none; }
 #sheet { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(18, 8, 24, .82); z-index: 5; padding: 16px; box-sizing: border-box; }
 #sheet > div { width: min(440px, 100%); background: #f6e4b8; border: 3px solid #1b1018; border-radius: 16px; padding: 18px; box-sizing: border-box; color: #3c1d14; font: 600 16px/1.4 "Baloo 2", "Trebuchet MS", sans-serif; }
@@ -28,7 +29,8 @@ html, body { margin: 0; height: 100%; background: #120818; overflow: hidden; ove
 </style>
 </head>
 <body>
-<canvas id="game" tabindex="0" role="application" aria-label="Liran vs Zombies, a lane defence game. On a keyboard: A and D to move, 1 to 5 to call allies, W and E for abilities, U for leadership, Q to eat, Escape to pause."></canvas>
+<canvas id="deep" aria-hidden="true"></canvas>
+<canvas id="game" tabindex="0" role="application" aria-label="Liran vs Zombies, a lane defence game. On a keyboard: A and D to move, Space to cut, Shift to dash, up and down arrows to throw and slam, 1 to 5 to call allies, W and E for abilities, U for leadership, Q to eat, Escape to pause."></canvas>
 <div id="load">Waking the dead…</div>
 <div id="sheet" hidden role="dialog" aria-modal="true"><div><h2></h2><p></p><textarea spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Save code"></textarea><div class="row"><button class="no" type="button">Close</button><button class="go" type="button">Copy</button></div></div></div>
 <script src="js/data.js"></script>
@@ -41,6 +43,11 @@ html, body { margin: 0; height: 100%; background: #120818; overflow: hidden; ove
 <script src="js/stage.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/render.js"></script>
+<script src="js/g3.js"></script>
+<script src="js/rig.js"></script>
+<script src="js/world3.js"></script>
+<script src="js/view3.js"></script>
+<script src="js/scene3.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/screens.js"></script>
 <script src="js/pachinko.js"></script>

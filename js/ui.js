@@ -15,21 +15,21 @@ ui.pointer = function (type, pid, x, y) {
   if (type === 'down') {
     L.sound && L.sound.wake(); const q = find(x, y), p = { x, y, x0: x, y0: y, t: ui.t, id: q && q.id, on: true, scroll: null, drag: q && q.drag ? q : null }; ui.ptr.set(pid, p);
     const sc = ui.hits.filter(k => k.scroll && x >= k.x && x <= k.x + k.w && y >= k.y && y <= k.y + k.h).pop(); if (sc && (!q || !q.noscroll) && ui.hits.indexOf(sc) >= ui.barrier()) { p.scroll = sc.scroll; p.scroll.v = 0; p.scroll.grab = pid; p.s0 = p.scroll.x; }
-    if (q && q.hold) q.hold(true, x, y); if (p.drag) p.drag.drag(x, y, 'down'); if (q && q.fn && !q.hold) ui.pressT[q.id] = ui.t;
+    if (q && q.field) { p.field = q.field; q.field('down', pid, x, y); return; } if (q && q.hold) q.hold(true, x, y); if (p.drag) p.drag.drag(x, y, 'down'); if (q && q.fn && !q.hold) ui.pressT[q.id] = ui.t;
     if (!q && ui.onEmpty) ui.onEmpty();
   } else if (type === 'move') {
-    ui.mx = x; ui.my = y; const p = ui.ptr.get(pid); if (!p) return; const px = p.x; p.x = x; p.y = y;
+    ui.mx = x; ui.my = y; const p = ui.ptr.get(pid); if (!p) return; const px = p.x; p.x = x; p.y = y; if (p.field) { p.field('move', pid, x, y); return; }
     if (p.drag) { p.drag.drag(x, y, 'move'); return; }
     if (p.scroll) { if (Math.abs(x - p.x0) > 10) { p.on = false; p.moved = true; } if (p.moved) { p.scroll.x = p.s0 - (x - p.x0) ; p.scroll.v = p.scroll.v * 0.5 - (x - px) * 30; } }
     else if (p.id) { const q = ui.hits.find(k => k.id === p.id); const inside = q && x >= q.x - 18 && x <= q.x + q.w + 18 && y >= q.y - 18 && y <= q.y + q.h + 18; if (q && q.hold) { const n = find(x, y); if (n && n.hold && n.id !== p.id) { q.hold(false); p.id = n.id; n.hold(true, x, y); } } else p.on = inside; }
   } else {
-    L.sound && L.sound.wake(); const p = ui.ptr.get(pid); if (!p) return; ui.ptr.delete(pid); if (p.scroll) p.scroll.grab = null; if (p.drag) { p.drag.drag(x, y, 'up'); return; }
+    L.sound && L.sound.wake(); const p = ui.ptr.get(pid); if (!p) return; ui.ptr.delete(pid); if (p.field) { p.field(type === 'cancel' ? 'cancel' : 'up', pid, x, y); return; } if (p.scroll) p.scroll.grab = null; if (p.drag) { p.drag.drag(x, y, 'up'); return; }
     const q = ui.hits.find(k => k.id === p.id); if (q && q.hold) { q.hold(false); return; } if (type === 'cancel') return;
     if (q && p.on && q.fn) { if (!q.mute) L.sound && L.sound.play(q.snd || 'tap'); q.fn(); }
   }
 };
 ui.barrier = () => { let n = 0; ui.hits.forEach((q, i) => { if (q.block) n = i; }); return n; };
-ui.releaseAll = () => { for (const p of ui.ptr.values()) { const q = ui.hits.find(k => k.id === p.id); if (q && q.hold) q.hold(false); } ui.ptr.clear(); };
+ui.releaseAll = () => { for (const [pid, p] of ui.ptr) { if (p.field) p.field('cancel', pid, 0, 0); const q = ui.hits.find(k => k.id === p.id); if (q && q.hold) q.hold(false); } ui.ptr.clear(); };
 ui.block = id => ui.hit(id || 'block', -400, -400, ui.w + 800, ui.h + 800, null, { block: 1 });
 
 /* ---------- drawn pieces ---------- */
@@ -143,7 +143,7 @@ HUD.draw = function (c, v, dt, act) {
   b.abil.forEach((a, i) => { const X = w - 78 - (b.abil.length - 1 - i) * 134, r = 53, ready = b.canUse(i); slot(c, 'ab' + i, X, y2 - 4, r, ready, 1 - a.cdT / a.def.cd, v.pop['ab' + a.id], q => A.disc(c, a.id, 0, 0, q, A.ABCOL[a.id], { ring: ready ? ring : 'steel' })); if (!ready && a.cdT > 0.5) T(c, String(Math.ceil(a.cdT)), X, y2 - 2, { f: 'comic', size: 40, ol: 5, col: '#fff' }); ui.hit('ab' + i, X - r, y2 - 2 - r, r * 2, r * 2, () => act.use(i), { pad: 9, snd: 'none' }); });
   if (v.gateMsg > 0 && b.state === 'fight') { const p = 0.6 + 0.4 * Math.sin(t * 12); c.globalAlpha = p; T(c, z ? 'YOUR GRAVE GATE IS UNDER ATTACK!' : 'THE GATE IS UNDER ATTACK!', w / 2, 152, { f: 'comic', size: 38, ol: 5, col: '#fff', g: ['#ffe0a0', '#ff4a2a'] }); c.globalAlpha = 1; }
   /* big slanted announcements */
-  for (const q of v.say) { const p = q.t, inn = L.outBack(Math.min(1, p * 4)), out = Math.max(0, p - q.l + 0.3) / 0.3, X = w / 2, cs = q.boss ? ['#ffe0a0', '#ff5a2a', '#a80a14'] : z ? ['#f0d8ff', '#b06aff', '#4a1a8a'] : ['#fff8c0', '#ffc22e', '#f0761a']; c.save(); c.globalAlpha = 1 - out; c.translate(X, q.k < 1 ? 196 : 238); c.scale(q.k, q.k); c.rotate(-0.03); if (q.a) T(c, q.a.toUpperCase(), -24 - (1 - inn) * 700, q.b ? -36 : 0, { f: 'comic', size: q.b ? 76 : 108, ol: 9, od: 6, g: cs, skew: -0.2 }); if (q.b) T(c, q.b.toUpperCase(), 10 + (1 - inn) * 700, 48, { f: 'comic', size: 104, ol: 11, od: 7, g: cs, skew: -0.2 }); if (q.c && p > 0.35) T(c, q.c, 0, 148, { f: 'brush', size: 54, ol: 6, od: 3, col: '#ffffff', sc: L.outBack((p - 0.35) * 5) }); c.restore(); }
+  for (const q of v.say) { const p = q.t, inn = L.outBack(Math.min(1, p * 4)), out = Math.max(0, p - q.l + 0.3) / 0.3, X = v.three && q.c ? w * 0.71 : w / 2, cs = q.boss ? ['#ffe0a0', '#ff5a2a', '#a80a14'] : z ? ['#f0d8ff', '#b06aff', '#4a1a8a'] : ['#fff8c0', '#ffc22e', '#f0761a']; c.save(); c.globalAlpha = 1 - out; c.translate(X, q.k < 1 ? (v.three ? 178 : 196) : v.three && q.c ? 262 : 238); c.scale(q.k, q.k); c.rotate(-0.03); if (q.a) T(c, q.a.toUpperCase(), -24 - (1 - inn) * 700, q.b ? -36 : 0, { f: 'comic', size: q.b ? 76 : 108, ol: 9, od: 6, g: cs, skew: -0.2 }); if (q.b) T(c, q.b.toUpperCase(), 10 + (1 - inn) * 700, 48, { f: 'comic', size: 104, ol: 11, od: 7, g: cs, skew: -0.2 }); if (q.c && p > 0.35) T(c, q.c, 0, 148, { f: 'brush', size: 54, ol: 6, od: 3, col: '#ffffff', sc: L.outBack((p - 0.35) * 5) }); c.restore(); }
 };
 let edge = null; function edges() { if (edge) return edge; edge = A.canvas(4, 180); const k = edge.getContext('2d'), g = k.createLinearGradient(0, 0, 0, 180); g.addColorStop(0, 'rgba(14,4,26,.5)'); g.addColorStop(0.16, 'rgba(14,4,26,0)'); g.addColorStop(0.66, 'rgba(14,4,26,0)'); g.addColorStop(1, 'rgba(14,4,26,.55)'); k.fillStyle = g; k.fillRect(0, 0, 4, 180); return edge; }
 /* a small number on a metal plate, with a picture in front of it if asked */

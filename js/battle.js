@@ -5,11 +5,37 @@
 const L = G.LVZ, D = L.D;
 
 const W = L.WORLD = { len: 3400, left: -560, gate: 300, front: 400, bell: 484, bridge: [700, 1170], towers: [-204, 634], reach: [855, 1312], towerY: 238, heroMin: -120, heroMax: 3270, spawn: 3490, bowR: 470, swordR: 132 };
-/* How the hero fights. Sword and bow each have their own beat, so he cuts, knocks them back, and has an arrow on the string while the blade recovers.
-   Three cuts: a jumping chop (one target, hard), a rising slash (everyone in front) and a spin (everyone around him).
-   hit: when it lands, end: when he is free again, main: what the target takes, more: what others in reach take. */
-const CUTS = L.CUTS = [{ hit: 0.2, end: 0.5, main: 1.25, more: 0.35 }, { hit: 0.15, end: 0.42, main: 1, more: 0.55 }, { hit: 0.18, end: 0.46, main: 0.9, more: 0.75 }];
-const DRAW = L.DRAW = { hit: 0.3, end: 0.58 }, BEAT = 1.5, SWORDX = 1.7, BOWX = 2.75, REEL = 0.5, RUN = L.RUN = 288;
+/* How the hero fights. Left alone he cuts and shoots by himself, each with its own beat. In the player's hands the sword does far more:
+   a tap is a cut, and taps chain into four: chop, backhand, spin, and a leaping finisher. A swipe is a move that costs one of three charges:
+   sideways he dashes through everyone, up he throws them into the air and goes up after them (cuts then carry on up there), down he slams the ground. A cut begun just before a blow lands turns it aside.
+   hit: when it lands, free: when the next may follow, end: when he is at rest again, main: what the target takes, more: what others in reach take, push/pop: how far and how high they fly. */
+const CUTS = L.CUTS = [
+  { hit: 0.18, free: 0.27, end: 0.46, main: 1.1, more: 0.45, push: 34, pop: 0, stop: 0.05 }, { hit: 0.13, free: 0.25, end: 0.42, main: 1, more: 0.65, push: 40, pop: 150, stop: 0.05 },
+  { hit: 0.16, free: 0.31, end: 0.46, main: 1, more: 0.85, push: 56, pop: 0, stop: 0.06, round: 1 }, { hit: 0.3, free: 0.5, end: 0.7, main: 2.4, more: 1.5, push: 96, pop: 330, stop: 0.11, smash: 1, round: 1, r: 168 }
+];
+const MOVES = L.MOVES = { dash: { end: 0.34, free: 0.2, main: 1.5, go: 250 }, rise: { hit: 0.12, end: 0.46, free: 0.26, main: 1.4, pop: 640 }, slam: { hit: 0.16, end: 0.56, free: 0.36, main: 1.8, pop: 270, r: 185 } };
+const DRAW = L.DRAW = { hit: 0.3, end: 0.58 }, BEAT = 1.5, SWORDX = 1.7, BOWX = 2.75, REEL = 0.5, RUN = L.RUN = 288, LINK = 0.62, PARRY = L.PARRY = 0.24, FALL = 1700;
+/* What monsters can do besides hitting what is in front of them. Every one of these is announced: they crouch, roar or raise an arm for `wind` seconds, and the ground shows where it will land.
+   min, max: how far away the target has to be, cd: seconds between two, dmg: times their normal blow, r: how wide */
+const ACT = L.ACT = {
+  sh0: [{ k: 'leap', min: 85, max: 210, cd: 6, wind: 0.5, dmg: 1.4 }], shA: [{ k: 'throw', min: 150, max: 380, cd: 6.5, wind: 0.5, dmg: 0.9, what: 'axe' }], shS: [{ k: 'guard', min: 0, max: 150, cd: 5, dur: 1.5 }], shH: [{ k: 'pound', min: 0, max: 100, cd: 5.5, wind: 0.62, dmg: 1.25, r: 105 }], shP: [{ k: 'lunge', min: 110, max: 235, cd: 5, wind: 0.42, dmg: 1.3 }], shB: [{ k: 'rain', min: 150, max: 440, cd: 9, wind: 0.95, dmg: 1.4, r: 66 }],
+  brA: [{ k: 'charge', min: 150, max: 460, cd: 8, wind: 0.62, dmg: 1.4, sp: 440 }], brS: [{ k: 'guard', min: 0, max: 150, cd: 6, dur: 1.7 }, { k: 'charge', min: 170, max: 420, cd: 10, wind: 0.62, dmg: 1.3, sp: 420 }], brH: [{ k: 'pound', min: 0, max: 130, cd: 6, wind: 0.72, dmg: 1.4, r: 150 }, { k: 'charge', min: 190, max: 420, cd: 11, wind: 0.7, dmg: 1.3, sp: 400 }], brP: [{ k: 'charge', min: 180, max: 500, cd: 8, wind: 0.6, dmg: 1.4, sp: 470 }], brB: [{ k: 'rain', min: 150, max: 470, cd: 8, wind: 0.95, dmg: 1.5, r: 78, n: 3 }],
+  bat: [{ k: 'dive', min: 0, max: 260, cd: 4.5, wind: 0.35, dmg: 1.3 }], batE: [{ k: 'dive', min: 0, max: 300, cd: 3.6, wind: 0.32, dmg: 1.3 }], grider: [{ k: 'charge', min: 200, max: 680, cd: 6.5, wind: 0.5, dmg: 1.5, sp: 600 }], hag: [{ k: 'hex', min: 80, max: 520, cd: 5.5, wind: 0.6, dmg: 0.6, n: 3 }, { k: 'summon', min: 0, max: 900, cd: 15, wind: 0.8, id: 'sh0', n: 2 }],
+  oniS: [{ k: 'jump', min: 120, max: 400, cd: 7, wind: 0.5, dmg: 1.4, r: 108 }], oniB: [{ k: 'quake', min: 60, max: 520, cd: 7, wind: 0.85, dmg: 0.75, go: 620 }, { k: 'jump', min: 170, max: 460, cd: 11, wind: 0.6, dmg: 1.1, r: 165 }], whW: [{ k: 'roll', min: 130, max: 700, cd: 7, wind: 0.7, dmg: 0.9, sp: 520 }], whF: [{ k: 'roll', min: 130, max: 700, cd: 6.5, wind: 0.65, dmg: 0.9, sp: 560 }], whS: [{ k: 'roll', min: 130, max: 700, cd: 6, wind: 0.6, dmg: 0.9, sp: 600 }],
+  ten: [{ k: 'blink', min: 90, max: 460, cd: 7, wind: 0.42, dmg: 1.2 }, { k: 'fan', min: 130, max: 430, cd: 8, wind: 0.5, dmg: 0.45, n: 3 }], tenF: [{ k: 'fan', min: 60, max: 430, cd: 5, wind: 0.5, dmg: 0.5, n: 3 }, { k: 'dive', min: 0, max: 300, cd: 6, wind: 0.4, dmg: 1.2 }],
+  spid: [{ k: 'web', min: 120, max: 560, cd: 6, wind: 0.5, dmg: 0.4 }, { k: 'jump', min: 170, max: 480, cd: 9, wind: 0.55, dmg: 1, r: 140 }, { k: 'summon', min: 0, max: 900, cd: 13, wind: 0.6, id: 'spidling', n: 2 }], shog: [{ k: 'crescent', min: 120, max: 700, cd: 6, wind: 0.65, dmg: 0.6, go: 760 }, { k: 'jump', min: 200, max: 620, cd: 11, wind: 0.6, dmg: 0.8, r: 180 }, { k: 'storm', min: 0, max: 800, cd: 13, wind: 1, dmg: 0.5, r: 74, n: 4 }],
+  tIron: [{ k: 'pound', min: 0, max: 130, cd: 6, wind: 0.65, dmg: 1.2, r: 140 }], tFarm: [{ k: 'leap', min: 85, max: 250, cd: 4.5, wind: 0.36, dmg: 1.3 }], tNight: [{ k: 'blink', min: 80, max: 480, cd: 5, wind: 0.36, dmg: 1.4 }], tGen: [{ k: 'charge', min: 160, max: 560, cd: 8, wind: 0.6, dmg: 1.2, sp: 480 }, { k: 'pound', min: 0, max: 140, cd: 7, wind: 0.65, dmg: 1.2, r: 160 }], tFrost: [{ k: 'rain', min: 150, max: 460, cd: 7.5, wind: 0.9, dmg: 1.1, r: 80, ice: 1 }], tGun: [{ k: 'aim', min: 150, max: 560, cd: 7, wind: 1.1, dmg: 1.5 }], tRider: [{ k: 'charge', min: 200, max: 700, cd: 8, wind: 0.5, dmg: 1, sp: 620 }, { k: 'storm', min: 0, max: 700, cd: 11, wind: 0.95, dmg: 0.5, r: 74, n: 3 }],
+  gIron: [{ k: 'quake', min: 60, max: 620, cd: 7, wind: 0.9, dmg: 0.55, go: 720 }, { k: 'pound', min: 0, max: 220, cd: 9, wind: 0.8, dmg: 0.9, r: 240 }], gFarm: [{ k: 'quake', min: 60, max: 620, cd: 6.5, wind: 0.85, dmg: 0.55, go: 720 }, { k: 'jump', min: 220, max: 600, cd: 11, wind: 0.6, dmg: 0.7, r: 210 }],
+  hKn: [{ k: 'throw', min: 130, max: 340, cd: 6, wind: 0.42, dmg: 0.8, what: 'knife' }], hSw: [{ k: 'guard', min: 0, max: 140, cd: 5.5, dur: 1.3 }], hBl: [{ k: 'guard', min: 0, max: 150, cd: 4.5, dur: 1.6 }], hAr: [{ k: 'rain', min: 150, max: 440, cd: 9, wind: 0.95, dmg: 1.5, r: 66 }], hGu: [{ k: 'aim', min: 150, max: 540, cd: 8, wind: 1.1, dmg: 1.4 }], hPi: [{ k: 'lunge', min: 110, max: 240, cd: 5, wind: 0.42, dmg: 1.3 }], hIr: [{ k: 'pound', min: 0, max: 130, cd: 6, wind: 0.65, dmg: 1.2, r: 135 }], hMo: [{ k: 'hex', min: 80, max: 480, cd: 6, wind: 0.6, dmg: 0.55, n: 2 }],
+  hGe: [{ k: 'charge', min: 160, max: 520, cd: 9, wind: 0.6, dmg: 1.2, sp: 460 }, { k: 'pound', min: 0, max: 140, cd: 7, wind: 0.65, dmg: 1.2, r: 150 }], hLa: [{ k: 'charge', min: 200, max: 680, cd: 6.5, wind: 0.5, dmg: 1.4, sp: 600 }], hTa: [{ k: 'pound', min: 0, max: 100, cd: 5.5, wind: 0.6, dmg: 1.3, r: 95 }], hS1: [{ k: 'charge', min: 120, max: 320, cd: 7, wind: 0.5, dmg: 1.2, sp: 380 }], hS2: [{ k: 'charge', min: 120, max: 340, cd: 7, wind: 0.5, dmg: 1.2, sp: 400 }], hS3: [{ k: 'charge', min: 120, max: 360, cd: 6.5, wind: 0.5, dmg: 1.2, sp: 420 }],
+  hFr: [{ k: 'rain', min: 150, max: 450, cd: 8, wind: 0.9, dmg: 1, r: 78, ice: 1 }], hNi: [{ k: 'blink', min: 80, max: 460, cd: 6, wind: 0.4, dmg: 1.3 }], hRi: [{ k: 'charge', min: 200, max: 700, cd: 8, wind: 0.5, dmg: 1, sp: 600 }, { k: 'storm', min: 0, max: 700, cd: 11, wind: 0.95, dmg: 0.5, r: 74, n: 3 }], hGF: [{ k: 'quake', min: 60, max: 560, cd: 7, wind: 0.85, dmg: 0.6, go: 640 }], hGI: [{ k: 'quake', min: 60, max: 620, cd: 7, wind: 0.9, dmg: 0.55, go: 700 }, { k: 'pound', min: 0, max: 200, cd: 9, wind: 0.8, dmg: 0.9, r: 220 }]
+};
+const RAGE = { brA: 1, brS: 1, brH: 1, brP: 1, oniS: 1, oniB: 1, tFarm: 1, tGen: 1, hGe: 1, ten: 1, shog: 1, gFarm: 1 };       /* these lose their temper when they are nearly beaten */
+const CRAWL = { sh0: 0.24, shA: 0.2, shS: 0.16, shP: 0.16, shB: 0.12 };
+const TRAITS = L.TRAITS = ['swift', 'stone', 'leech', 'burst'];
+/* how much harder monsters are than their entry in the list, wave by wave */
+const TUNE = L.TUNE = { hp0: 1.02, hp1: 0.04, hp2: 0, d0: 1.02, d1: 0.03, d2: 0, hero: 1.25, ally: 0.15, busy: 30, crawl: 1, gate: 0.15, cd: 1.45, rising: 1.27, last: 0.86 };
+L.tough = w => ({ hp: TUNE.hp0 + TUNE.hp1 * Math.min(1, (w - 1) / 14) + TUNE.hp2 * L.clamp((w - 15) / 35, 0, 1), dmg: TUNE.d0 + TUNE.d1 * Math.min(1, (w - 1) / 14) + TUNE.d2 * L.clamp((w - 15) / 35, 0, 1) });
 const SUPPORT = { heal: 1, buff: 1, smith: 1, gunsmith: 1, necro: 1 };
 
 /* ---------- what a wave is made of ---------- */
@@ -75,7 +101,8 @@ class Battle {
     const h = cfg.hero;
     this.hero = {
       hero: true, uid: UID++, id: 'hero', team: 0, x: cfg.bonus ? 950 : 250, z: 0, y: 0, hp: h.hp, mhp: h.hp, face: 1, scale: 1, r: W.swordR,
-      anim: 'idle', at: 0, atkT: -1, atk: '', cdT: 0, swT: 0, bwT: 0, vx: 0, seq: 0, calm: 9, flash: 0, safe: 0, slowT: 0, ghost: !!cfg.bonus, alive: true, hitDone: false, combo: 0, moving: 0
+      anim: 'idle', at: 0, atkT: -1, atk: '', cdT: 0, swT: 0, bwT: 0, vx: 0, seq: 0, calm: 9, flash: 0, safe: 0, slowT: 0, ghost: !!cfg.bonus, alive: true, hitDone: false, combo: 0, moving: 0,
+      man: false, link: 0, linkT: 0, want: null, move: '', mv: 0, kv: 0, air: 0, sky: 0, skyV: 0, dive: 0, airHits: 0, blade: 3, fury: 0, hits: 0, hitsT: 0, best: 0, slide: 0, slideT: 0, reelT: 0
     };
     this.gate = { hp: cfg.gate, mhp: cfg.gate, x: W.gate, flash: 0, touched: false, calm: 9 };
     this.lead = { lv: cfg.lead, pts: 0, spent: 0 }; this.lastIn = 0;
@@ -84,15 +111,15 @@ class Battle {
     this.cons = Object.assign({ rice: 0, feast: 0, cup: 0, pot: 0 }, cfg.cons);
     this.used = { rice: 0, feast: 0, cup: 0, pot: 0, revives: 0 };
     this.got = { coins: 0, gems: 0, balls: 0, presents: [] };
-    this.stat = { swordK: 0, cutK: 0, lan: 0, oni: 0, spider: 0, shogun: 0, called: 0, calledIds: {}, heroHits: 0, armedF: 0, armedA: 0, killed: 0 };
+    this.stat = { swordK: 0, cutK: 0, lan: 0, oni: 0, spider: 0, shogun: 0, called: 0, calledIds: {}, heroHits: 0, parry: 0, moves: 0, finish: 0, armedF: 0, armedA: 0, killed: 0 };
     this.script = cfg.script || L.buildWave(this.mode, this.wave, this.lv, this.rnd);
     this.next = 0; this.total = this.script.length; this.killed = 0;
     this.totalPts = this.script.reduce((s, e) => s + D.EN[e.id].pts, 0) || 1;
     this.purse = D.waveCoins(this.mode, this.wave, this.lv) * (cfg.bonus ? 0.5 : 1);
     this.drowseT = 0; this.deathlessT = 0; this.archT = [0.6, 1.2]; this.bellT = 5; this.legionT = 14; this.skyT = 20;
-    const wv = this.wave - 1, rl = this.lv - 1;
-    this.eHp = (this.mode === 'rising' ? 1 + 0.017 * wv : 1 + 0.004 * wv) * (1 + 0.13 * rl);
-    this.eDmg = (this.mode === 'rising' ? 1 + 0.015 * wv : 1) * (1 + 0.09 * rl) * (this.fxc.peace ? 0.5 : 1);
+    const wv = this.wave - 1, rl = this.lv - 1, tg = L.tough(this.wave), more = this.mode === 'rising' && this.wave > 2 ? TUNE.rising : 1; this.stopT = 0; this.busy = 0;
+    this.eHp = (this.mode === 'rising' ? 1 + 0.017 * wv : 1 + 0.004 * wv) * (1 + 0.13 * rl) * (cfg.bonus ? 1 : tg.hp * more);
+    this.eDmg = (this.mode === 'rising' ? 1 + 0.015 * wv : 1) * (1 + 0.09 * rl) * (this.fxc.peace ? 0.5 : 1) * (cfg.bonus ? 1 : tg.dmg * more);
     if (this.fxc.giant) this.addGiant(this.fxc.giant);
     if (this.fxc.horde) for (let i = 0; i < 9; i++) { const u = this.addAlly(i % 3 === 0 ? 'ghost' : 'zed', this.sideLv('zed', 4)); u.x = 520 + i * 34; }
     if (this.fxc.peace) for (let i = 0; i < 5; i++) this.addChicken(480 + i * 70);
@@ -110,7 +137,8 @@ class Battle {
       cd: d.cd, cdT: rnd() * 0.3, sp: d.sp * (0.93 + rnd() * 0.14), k: d.k || '', fly: d.fly || 0, low: d.low, tall: d.tall, stiff: d.stiff, heavy: d.heavy, area: d.area, kb: d.kb || 0, big: d.big, boss: d.boss,
       shield: d.shield || 0, freeze: d.freeze || 0, slow: d.slow || 0, gun: d.gun, multi: d.multi || 1, split: d.split || 0, one: d.one, horse: d.horse, buff: d.buff || 0,
       face: team ? -1 : 1, scale: 1, anim: 'walk', at: rnd() * 2, atkT: -1, atkD: 0, wind: 0, hits: 0, tgt: null, ranged: false,
-      slowT: 0, slowF: 1, frozen: 0, frostSafe: 0, burnT: 0, burnD: 0, root: 0, kv: 0, stun: 0, flash: 0, alive: true, dieT: 0, boost: 0, armed: 0, born: 0, pts: d.pts || 0, thinkT: 0
+      slowT: 0, slowF: 1, frozen: 0, frostSafe: 0, burnT: 0, burnD: 0, root: 0, kv: 0, stun: 0, flash: 0, alive: true, dieT: 0, boost: 0, armed: 0, born: 0, pts: d.pts || 0, thinkT: 0,
+      h: 0, vy: 0, act: null, actT: 1 + rnd() * 3, brk: 0, poise: 0, rage: 0, elite: ''
     };
   }
   addAlly(id, lv, x) {
@@ -142,8 +170,12 @@ class Battle {
     const u = this.base(id, 1, d, hp, dmg);
     if (this.wave > 50 && id === 'brB') u.sp *= 1.5;
     u.x = x || W.spawn + this.rnd() * 30;
-    if (isBoss && !d.boss) { u.hp = u.mhp = u.hp * (this.wave <= 10 ? 0.75 : 1.5); u.scale = 1.22; u.boss = 1; }
-    if (d.boss) u.scale = 1;
+    if (isBoss && !d.boss) { u.hp = u.mhp = u.hp * (this.wave <= 10 ? 0.5 : 1.45); if (this.wave <= 10) u.dmg *= 0.55; u.scale = 1.22; u.boss = 1; }
+    if (d.boss) { u.scale = 1; if (this.mode === 'classic' && this.wave === D.MAXWAVE.classic) { u.hp = u.mhp = u.hp * TUNE.last; u.dmg *= TUNE.last; } }
+    /* now and then one of them is something special */
+    if (!isBoss && !d.boss && !SUPPORT[d.k] && d.k !== 'bomb' && d.k !== 'rush' && d.pts >= 1 && d.pts < 32 && this.wave > 3 && !this.cfg.bonus && this.rnd() < L.clamp(0.03 + (this.wave - 4) * 0.004, 0, 0.13)) {
+      u.elite = TRAITS[Math.floor(this.rnd() * TRAITS.length)]; u.hp = u.mhp = u.hp * (u.elite === 'stone' ? 2.3 : 1.8); u.dmg *= 1.2; u.scale *= 1.13; u.pts *= 1.6; if (u.elite === 'swift') { u.sp *= 1.5; u.cd *= 0.7; }
+    }
     this.units.push(u); return u;
   }
 
@@ -212,13 +244,47 @@ class Battle {
   }
 
   /* ---------- the hero ---------- */
+  canAct() { const h = this.hero; return this.state === 'fight' && h.hp > 0 && !h.ghost && h.reelT <= 0; }
+  /* a tap: the next cut of the chain, now or as soon as the last one lets him. dir: -1, 1, or 0 for whoever is nearest */
+  cut(dir) {
+    const h = this.hero; if (!this.canAct()) return false; const lock = h.atkT >= 0 && (h.atk === 'bow' ? false : h.atkT < (h.move ? MOVES[h.move].free : CUTS[h.combo].free));
+    if (lock) { h.want = { k: 'cut', dir: dir || 0, t: 0.36 }; return true; } this.startCut(dir || 0); return true;
+  }
+  /* a swipe: 'dash' (dir -1 or 1), 'rise' or 'slam' */
+  special(k, dir) {
+    const h = this.hero; if (!this.canAct() || !MOVES[k]) return false; if (h.blade < 1) { this.e('noblade', { x: h.x }); return false; }
+    if (h.atkT >= 0 && h.move && h.atkT < MOVES[h.move].free) { h.want = { k, dir, t: 0.3 }; return true; }
+    h.blade -= 1; const was = h.move; h.move = k; h.man = true; h.atk = 'sword'; h.atkT = 0; h.at = 0; h.hitDone = false; h.anim = 'atk'; h.want = null; h.mv = 0; h.hitSet = {}; h.fresh = true; h.vx = 0; h.slideT = 0; h.link = 0; h.linkT = 0; if (dir) h.face = dir; else this.turnTo(170);
+    if (k !== 'dash') this.step2(k === 'rise' ? 130 : 90, MOVES[k].hit); if (k === 'dash') h.safe = Math.max(h.safe, 0.3); h.plunge = k === 'slam' && (h.sky > 12 || was === 'rise'); h.dive = 0; if (k === 'dash' && h.sky > 12) h.skyV = Math.max(h.skyV, 330); this.stat.moves++; this.e('move', { k, x: h.x, dir: h.face, plunge: h.plunge }); return true;
+  }
+  /* is this one at a height his blade can reach? In the air he fights what is up there with him */
+  level(u) { const s = this.hero.sky; return s > 18 ? Math.abs((u.fly ? u.y - 20 : u.h) - s) < 105 : !(u.fly && u.y > 95) && u.h < 120; }
+  /* back on the ground, softly or not */
+  touch() { const h = this.hero; h.sky = 0; h.skyV = 0; h.airHits = 0; if (!h.dive) { if (h.atkT < 0) this.e('land', { x: h.x }); return; } h.dive = 0; if (h.atkT >= 0 && !h.hitDone) { h.hitDone = true; if (h.move === 'slam') this.slamHit(MOVES.slam); else { h.atkT = Math.max(h.atkT, CUTS[3].hit); this.heroSword(); } } }
+  /* down he comes, and everyone up there with him */
+  plungeDown() { const h = this.hero; h.dive = 1; h.skyV = -1500; for (const u of this.units) if (u.team === 1 && u.alive && u.h > 24 && Math.abs(u.x - h.x - h.face * 40) < 165) { u.vy = -1500; u.kv = 0; } }
+  /* a step towards whoever he is facing, so that a blow that looks like a hit is one */
+  step2(most, time) { const h = this.hero; let gap = 0, bd = 280; for (const u of this.units) if (u.team === 1 && u.alive && !(u.fly && u.y > 95)) { const d = (u.x - h.x) * h.face - (u.big ? 34 : 0); if (d > -20 && d < bd) { bd = d; gap = d - 64; } } h.slideT = time; h.slide = h.face * L.clamp(gap, 0, most) / time; }
+  /* looks at the nearest one in reach */
+  turnTo(r) { const h = this.hero; let t = null, bd = r; for (const u of this.units) if (u.team === 1 && u.alive && !(u.fly && u.y > 95)) { const d = Math.abs(u.x - h.x) - (u.big ? 34 : 0) + ((u.x - h.x) * h.face < 0 ? 26 : 0); if (d < bd) { bd = d; t = u; } } if (t) h.face = t.x >= h.x ? 1 : -1; return t; }
+  startCut(dir) {
+    const h = this.hero; h.fresh = !(h.linkT > 0); h.combo = h.linkT > 0 ? h.link : 0; h.dive = 0; if (h.sky > 12 && h.airHits > 3) h.combo = 3; if (dir) h.face = dir; let t = null, bd = 260; for (const u of this.units) if (u.team === 1 && u.alive && this.level(u)) { const d = (u.x - h.x) * (dir || 1), a = dir ? d - (u.big ? 34 : 0) : Math.abs(u.x - h.x) - (u.big ? 34 : 0) + ((u.x - h.x) * h.face < 0 ? 30 : 0); if ((!dir || d > -20) && a < bd) { bd = a; t = u; } } if (t && !dir) h.face = t.x >= h.x ? 1 : -1;
+    h.tgt = t; h.man = true; h.move = ''; h.atk = 'sword'; h.atkT = 0; h.at = 0; h.hitDone = false; h.anim = 'atk'; h.want = null; h.swT = BEAT; const q = CUTS[h.combo], gap = t ? Math.abs(t.x - h.x) - (t.big ? 92 : 66) : 26; h.slideT = q.hit; h.slide = h.face * L.clamp(gap, -8, h.combo === 3 ? 150 : 105) / q.hit; this.e('swing', { x: h.x, k: h.combo, man: 1 });
+  }
   stepHero(dt) {
     const h = this.hero; h.at += dt; h.calm += dt;
-    if (h.flash > 0) h.flash -= dt; if (h.safe > 0) h.safe -= dt; if (h.slowT > 0) h.slowT -= dt; if (h.swT > 0) h.swT -= dt; if (h.bwT > 0) h.bwT -= dt;
+    for (const k of ['flash', 'safe', 'slowT', 'swT', 'bwT', 'linkT', 'reelT']) if (h[k] > 0) h[k] -= dt;
+    if (h.hitsT > 0) { h.hitsT -= dt; if (h.hitsT <= 0) h.hits = 0; } if (h.want) { h.want.t -= dt; if (h.want.t <= 0) h.want = null; }
+    if (h.blade < 3 && this.state === 'fight') h.blade = Math.min(3, h.blade + dt * 0.3);
     if (h.calm > 4 && h.hp > 0 && h.hp < h.mhp) h.hp = Math.min(h.mhp, h.hp + h.mhp * 0.022 * dt);
-    const slow = h.slowT > 0 ? 0.55 : 1;
+    const slow = h.slowT > 0 ? 0.55 : 1, go = v => { h.x = L.clamp(h.x + v, W.heroMin, W.heroMax); }; if (h.kv) { go(h.kv * dt); const s = Math.sign(h.kv); h.kv -= s * 900 * dt; if (Math.sign(h.kv) !== s) h.kv = 0; }
+    if (h.sky > 0 || h.skyV > 0) { if (!h.dive) h.skyV -= FALL * dt; h.sky += h.skyV * dt; if (h.sky <= 0) this.touch(); }
+    if (h.reelT > 0) { h.anim = 'hit'; h.dive = 0; h.atkT = -1; h.move = ''; h.vx = 0; return; }
+    if (h.atkT >= 0 && (h.man || h.move)) return this.stepBlade(dt, go);
+    h.air = h.sky; h.dive = 0;
     /* he is at full speed in a tenth of a second and stops with a short skid */
-    { const want = this.dir * RUN * slow, k = (this.dir ? 3000 : 3400) * dt; h.vx += L.clamp(want - h.vx, -k, k); if (h.vx) h.x = L.clamp(h.x + h.vx * dt, W.heroMin, W.heroMax); }
+    { const want = this.dir * RUN * slow, k = (this.dir ? 3000 : 3400) * dt; h.vx += L.clamp(want - h.vx, -k, k); if (h.vx) go(h.vx * dt); }
+    if (h.want) { const w = h.want; h.want = null; if (w.k === 'cut') this.startCut(w.dir); else this.special(w.k, w.dir); return; }
     if (this.dir) {
       if (h.atkT >= 0 && !h.hitDone) { if (h.atk === 'sword') h.swT = 0.08; else h.bwT = 0.08; }      /* a cut he broke off is not lost */
       h.atkT = -1; h.face = this.dir; h.anim = 'run'; h.moving += dt; return;
@@ -233,13 +299,13 @@ class Battle {
       return;
     }
     h.anim = 'idle';
-    if (h.swT > 0 && h.bwT > 0) return;
+    if (h.sky > 0 || h.swT > 0 && h.bwT > 0) return;
     /* flyers are for the bow; whatever is in reach is for the sword; everything else gets an arrow */
     let fly = null, fd = W.bowR, near = null, nd = W.swordR, far = null, rd = W.bowR, back = null, bd = W.bowR * 0.8, crowd = 0, sides = 0;
     for (const u of this.units) {
       if (u.team !== 1 || !u.alive) continue;
       const dx = u.x - h.x, ad = Math.abs(dx);
-      if (u.fly) { if (ad < fd) { fd = ad; fly = u; } }
+      if (u.fly && u.y > 95) { if (ad < fd) { fd = ad; fly = u; } }
       else {
         const m = u.big ? 34 : 0;
         if (ad - m < W.swordR) { crowd++; sides |= dx < 0 ? 1 : 2; }
@@ -251,18 +317,55 @@ class Battle {
     let t = null, sw = false;
     if (fly && h.bwT <= 0) t = fly; else if (near && h.swT <= 0) { t = near; sw = true; } else if (h.bwT <= 0) t = near || far || back;
     if (!t) return;
-    h.face = t.x >= h.x ? 1 : -1; h.tgt = t; h.hitDone = false; h.atkT = 0; h.at = 0; h.anim = 'atk';
+    h.face = t.x >= h.x ? 1 : -1; h.tgt = t; h.hitDone = false; h.atkT = 0; h.at = 0; h.anim = 'atk'; h.man = false; h.move = '';
     if (sw) { h.atk = 'sword'; h.swT = BEAT; h.combo = sides === 3 || crowd > 2 ? 2 : h.seq++ % 3; this.e('swing', { x: h.x, k: h.combo }); }
     else { h.atk = 'bow'; h.bwT = BEAT; }
   }
+  /* cuts and moves the player asked for */
+  stepBlade(dt, go) {
+    const h = this.hero, mv = h.move, q = mv ? MOVES[mv] : CUTS[h.combo], t0 = h.atkT; h.atkT += dt; const t = h.atkT; h.anim = 'atk';
+    if (mv === 'dash') {
+      const e = x => 1 - Math.pow(1 - L.clamp((x - 0.05) / 0.19, 0, 1), 2), x0 = h.x; go(h.face * q.go * (e(t) - e(t0))); const a = Math.min(x0, h.x) - 60, b = Math.max(x0, h.x) + 60;
+      if (t > 0.04 && t < 0.27) for (const u of this.units) if (u.team === 1 && u.alive && !h.hitSet[u.uid] && u.y < 120 && u.x > a - (u.big ? 30 : 0) && u.x < b + (u.big ? 30 : 0)) { h.hitSet[u.uid] = 1; this.blow(u, q.main, { kb: 46, pop: 190, dirn: h.face, stop: 0.045, poise: 16 }); }
+      if (t > 0.04 && t < 0.27) this.clearShots(h.x, 90);
+    } else {
+      if (h.slideT > 0) { h.slideT -= dt; go(h.slide * dt); } h.air = mv === 'rise' ? Math.max(0, Math.sin(L.clamp((t - 0.06) / 0.42, 0, 1) * Math.PI)) * 74 : !mv && h.combo === 3 ? Math.max(0, Math.sin(L.clamp((t - 0.07) / 0.24, 0, 1) * Math.PI)) * 58 : 0; h.air = Math.max(h.air, h.sky);
+      if (h.sky > 12 && !h.dive && !h.hitDone) { const k = mv === 'slam' ? 0.1 : !mv && h.combo === 3 ? 0.2 : 9; if (t >= k) this.plungeDown(); else if (k < 9) h.skyV = Math.max(h.skyV, 40); }
+      if (!h.hitDone && t >= q.hit && !(h.dive && h.sky > 0)) { h.hitDone = true; if (mv === 'rise') this.riseHit(q); else if (mv === 'slam') this.slamHit(q); else this.heroSword(); }
+    }
+    if (h.want && t >= q.free) { const w = h.want; h.want = null; if (!mv) { h.link = (h.combo + 1) % 4; h.linkT = LINK; } if (w.k === 'cut') return this.startCut(w.dir); h.move = ''; return void this.special(w.k, w.dir); }
+    if (this.dir && t >= q.free) { this.endBlade(); return; }
+    if (t >= q.end) this.endBlade();
+  }
+  endBlade() { const h = this.hero; if (!h.move) { h.link = (h.combo + 1) % 4; h.linkT = h.combo === 3 ? 0 : LINK; } h.atkT = -1; h.man = false; h.move = ''; h.anim = 'idle'; h.air = 0; h.slideT = 0; h.bwT = Math.max(h.bwT, 0.25); h.swT = Math.max(h.swT, 0.5); }
   crit(team, base) { return this.rnd() < base + (team === 0 && this.fxc.power ? 0.32 : 0); }
+  /* one stroke of the player's sword on one enemy. k: strength */
+  blow(u, k, o) {
+    const h = this.hero, C = this.cfg.hero, crit = this.crit(0, 0.08), fire = C.swordLv >= 6; h.hits++; h.hitsT = 2.6; h.best = Math.max(h.best, h.hits); h.fury = Math.min(100, h.fury + 2.6 + k); this.stat.heroHits++; this.stopT = Math.max(this.stopT, o.stop || 0.05);
+    this.hurt(u, C.sword * SWORDX * k * (1 + Math.min(0.4, h.hits * 0.01)) * (crit ? 2 : 1), { by: 'sword', crit: crit || o.crit, kb: o.kb * (C.swordLv >= 4 ? 1.2 : 1), pop: o.pop, reel: o.reel || REEL, dirn: o.dirn, burn: fire ? C.sword * 0.18 : 0, smash: o.smash, poise: o.poise || 9, man: 1 });
+    if (!u.alive) { h.blade = Math.min(3, h.blade + 0.3); h.fury = Math.min(100, h.fury + 4); }
+  }
   heroSword() {
-    const h = this.hero, C = this.cfg.hero, q = CUTS[h.combo], spin = h.combo === 2, fire = C.swordLv >= 6, hit = [];
-    for (const u of this.units) { if (u.team !== 1 || !u.alive || u.fly) continue; const d = (u.x - h.x) * h.face, r = W.swordR + 22 + (u.big ? 34 : 0); if (spin ? Math.abs(d) < r : d > -24 && d < r) hit.push([u === h.tgt ? -1 : Math.abs(d), u]); }
+    const h = this.hero, C = this.cfg.hero, q = CUTS[h.combo], fire = C.swordLv >= 6, hit = [];
+    for (const u of this.units) { if (u.team !== 1 || !u.alive || !this.level(u)) continue; const d = (u.x - h.x) * h.face, r = (q.r || W.swordR + 22) + (u.big ? 34 : 0); if (q.round ? Math.abs(d) < r : d > -28 && d < r) hit.push([u === h.tgt ? -1 : Math.abs(d), u]); }
     if (h.combo === 0) this.e('stomp', { x: h.x + h.face * 26 });
-    if (!hit.length) return;
-    hit.sort((a, b) => a[0] - b[0]); this.stat.heroHits++; const crit = this.crit(0, 0.08), push = C.swordLv >= 4 ? 108 : 88;      /* a better blade knocks them further */
-    hit.forEach(([, u], i) => this.hurt(u, C.sword * SWORDX * (i ? q.more : q.main * (crit ? 2 : 1)), { by: 'sword', crit: crit && !i, kb: push * (i ? 0.75 : 1), reel: REEL, dirn: spin ? (u.x >= h.x ? 1 : -1) : h.face, burn: fire ? C.sword * (i ? 0.15 : 0.22) : 0 }));
+    if (h.combo === 3) { this.e('smash', { x: h.x + h.face * 60, r: q.r }); this.stat.finish++; if (h.fury >= 100) { h.fury = 0; this.e('fury', { x: h.x }); this.fx.push({ k: 'cut', x: h.x, x0: h.x, dir: h.face, v: C.sword * SWORDX * 3.2, t: 0, hit: {}, big: 1 }); } }
+    if (h.man) this.clearShots(h.x + h.face * 50, 95); if (!hit.length) return; hit.sort((a, b) => a[0] - b[0]);
+    if (h.man && h.sky > 18) { h.airHits++; h.skyV = Math.max(h.skyV, 235); hit.forEach(([, u], i) => this.blow(u, i ? Math.max(0.8, q.more) : q.main, { kb: u.h > 10 ? 7 : 20, pop: 250, dirn: h.face, stop: q.stop + 0.01, poise: 12 })); return; }
+    if (h.man) { hit.forEach(([, u], i) => this.blow(u, i ? q.more : q.main, { kb: q.push * (i ? 0.8 : 1), pop: q.pop || (u.h > 10 ? 260 : 0), dirn: q.round ? (u.x >= h.x ? 1 : -1) : h.face, stop: q.stop, smash: q.smash, poise: q.smash ? 42 : 9 })); return; }
+    this.stat.heroHits++; const crit = this.crit(0, 0.08), push = C.swordLv >= 4 ? 108 : 88, A = [[1.25, 0.35], [1, 0.55], [0.9, 0.75]][h.combo];      /* a better blade knocks them further */
+    this.stopT = Math.max(this.stopT, 0.03); hit.forEach(([, u], i) => this.hurt(u, C.sword * SWORDX * (i ? A[1] : A[0] * (crit ? 2 : 1)), { by: 'sword', crit: crit && !i, kb: push * (i ? 0.75 : 1), reel: REEL, dirn: q.round ? (u.x >= h.x ? 1 : -1) : h.face, burn: fire ? C.sword * (i ? 0.15 : 0.22) : 0 }));
+  }
+  riseHit(q) { const h = this.hero; let up = 0; for (const u of this.units) { if (u.team !== 1 || !u.alive || u.y > 170) continue; const d = (u.x - h.x) * h.face; if (d > -40 && d < 158 + (u.big ? 34 : 0)) { this.blow(u, q.main, { kb: 5, pop: q.pop, dirn: h.face, stop: 0.07, smash: 1, poise: 26 }); if (u.vy > 300 || u.fly) up = 1; } } if (up) { h.skyV = 575; h.sky = Math.max(h.sky, 1); h.airHits = 0; h.link = 0; h.linkT = LINK; } this.clearShots(h.x + h.face * 50, 110); }
+  slamHit(q) { const h = this.hero, r = h.plunge ? q.r * 1.3 : q.r, k = q.main * (h.plunge ? 1.45 : 1); this.e('smash', { x: h.x + h.face * 34, r, slam: 1 }); for (const u of this.units) { if (u.team !== 1 || !u.alive || (u.fly && u.y > 95)) continue; if (Math.abs(u.x - h.x - h.face * 30) < r + (u.big ? 30 : 0)) this.blow(u, k, { kb: 40, pop: q.pop, reel: 1.05, dirn: u.x >= h.x ? 1 : -1, stop: 0.1, smash: 1, poise: 36 }); } }
+  /* a moving blade knocks things out of the air */
+  clearShots(x, r) { for (let i = this.shots.length - 1; i >= 0; i--) { const s = this.shots[i]; if (s.team !== 1 || s.gate || Math.abs(s.x - x) > r || s.y > 190) continue; this.shots.splice(i, 1); this.e('ting', { x: s.x, y: s.y, kind: s.kind }); this.hero.fury = Math.min(100, this.hero.fury + 3); } }
+  /* did he start a cut just in time? Then the blow is his to give back */
+  parried(u, src) {
+    const h = this.hero; if (!(h.man && h.atkT >= 0 && h.atkT < (h.fresh ? PARRY : 0.09)) || h.move === 'dash' || src && src.zone) return false;      /* a cut in the middle of a chain hardly ever does it: this takes timing, not hammering */ const s = src && src.shot; h.blade = Math.min(3, h.blade + 1); h.fury = Math.min(100, h.fury + 16); h.safe = Math.max(h.safe, 0.4); h.hits++; h.hitsT = 2.6; this.stat.parry++; this.stopT = 0.13; this.e('parry', { x: h.x + h.face * 40, y: 84, shot: !!s });
+    if (s && s.from && s.from.alive && s.kind !== 'skull') this.shoot({ x: h.x + h.face * 40, y: 84, team: 0, dmg: s.dmg * 2 + this.cfg.hero.sword, tgt: s.from, kind: s.kind === 'web' ? 'arrow' : s.kind, sp: 1000, by: 'bow' });
+    else if (!s && u && u.alive !== undefined && u.alive) { u.atkT = -1; u.act = null; u.actT = Math.max(u.actT, 2.5); u.stun = u.boss ? 0.7 : u.big ? 1.1 : 1.5; u.brk = u.stun + 0.3; u.kv = (u.x >= h.x ? 1 : -1) * (u.big || u.boss ? 120 : 260); u.anim = 'stun'; }
+    return true;
   }
   heroBow() {
     const h = this.hero, C = this.cfg.hero, t = h.tgt; if (!t || !t.alive) return;
@@ -282,6 +385,7 @@ class Battle {
     let r = 1;
     if (u.slowT > 0) r *= u.slowF;
     if (u.team === 1 && this.drowseT > 0) r *= 0.34;
+    if (u.rage) r *= 1.32;
     return r;
   }
   stepUnit(u, dt) {
@@ -293,12 +397,18 @@ class Battle {
     if (u.frostSafe > 0) u.frostSafe -= dt;
     if (u.slowT > 0) u.slowT -= dt;
     if (u.kv) { u.x += u.kv * dt; const s = Math.sign(u.kv); u.kv -= s * 620 * dt; if (Math.sign(u.kv) !== s) u.kv = 0; u.x = L.clamp(u.x, W.front - 40, W.spawn + 40); }
-    if (u.stun > 0) { u.stun -= dt; u.anim = 'hit'; return; }
+    if (u.brk > 0) u.brk -= dt; if (u.poise > 0) u.poise = Math.max(0, u.poise - dt * 7);
+    /* thrown into the air: helpless until it lands */
+    if (u.h > 0 || u.vy > 0) { u.vy -= FALL * dt; u.h += u.vy * dt; if (u.h <= 0) { u.h = 0; if (u.vy < -430) { this.e('thud', { x: u.x, big: u.big }); u.vy *= -0.26; u.stun = Math.max(u.stun, 0.3); } else { u.vy = 0; u.stun = Math.max(u.stun, 0.22); } } u.at += dt; u.anim = 'hit'; return; }
+    if (u.stun > 0) { u.stun -= dt; u.at += dt; u.anim = u.brk > 0 ? 'stun' : 'hit'; return; }
+    if (!u.rage && u.hp < u.mhp * 0.35 && RAGE[u.id] && u.team === 1) { u.rage = 1; this.e('rage', { x: u.x, uid: u.uid }); }
     const rate = this.rate(u); u.at += dt * rate;
     if (rate === 0) return;
     if (u.cdT > 0) u.cdT -= dt * rate;
+    if (u.act) return this.stepAct(u, dt * rate);
     if (u.atkT >= 0) return this.swing(u, dt * rate);
     if (u.root > 0) u.root -= dt;
+    if (u.team === 1 && ACT[u.id]) { u.actT -= dt * rate; if (u.actT <= 0 && this.plan(u)) return; }
     if (u.k === 'bomb') return this.stepBomb(u, dt * rate);
     if (u.k === 'rush') return this.stepRush(u, dt * rate);
     if (u.sup && this.units.some(o => o !== u && o.team === u.team && o.alive && !o.sup && !SUPPORT[o.k] && o.k !== 'bomb' && o.k !== 'rush')) { u.r = u.sup.r; u.k = u.sup.k; u.dmg = u.sup.dmg; u.sup = null; }
@@ -355,7 +465,7 @@ class Battle {
     const d = u.team ? -1 : 1, crit = this.crit(u.team, 0.04); let dmg = this.power(u) * (crit ? 2 : 1), t = u.tgt;
     if (u.k === 'shoot' || u.ranged) {
       if (!t || (!t.hero && !t.alive)) t = this.seek(u, u.r2 || u.r);
-      if (t) { this.shoot({ x: u.x + d * 26 * u.scale, y: 74 * u.scale + u.y, team: u.team, dmg: u.ranged ? dmg * 0.8 : dmg, crit, tgt: t, kind: u.gun || u.armed ? 'bullet' : u.ranged ? 'knife' : u.freeze ? 'ice' : 'arrow', freeze: u.freeze, sp: u.gun || u.armed ? 1300 : u.ranged ? 760 : 640, by: 'ally' }); this.e(u.gun || u.armed ? 'bang' : 'twang', { x: u.x, soft: 1 }); }
+      if (t) { this.shoot({ x: u.x + d * 26 * u.scale, y: 74 * u.scale + u.y, team: u.team, dmg: u.ranged ? dmg * 0.8 : dmg, crit, tgt: t, from: u, kind: u.gun || u.armed ? 'bullet' : u.ranged ? 'knife' : u.freeze ? 'ice' : 'arrow', freeze: u.freeze, sp: u.gun || u.armed ? 1300 : u.ranged ? 760 : 640, by: 'ally' }); this.e(u.gun || u.armed ? 'bang' : 'twang', { x: u.x, soft: 1 }); }
       else if (u.team === 1 && u.x - W.front < u.r) { this.shoot({ x: u.x - 26, y: 74, team: 1, dmg, tgt: null, gate: 1, kind: u.gun ? 'bullet' : 'arrow', sp: 640 }); this.e('twang', { x: u.x, soft: 1 }); }
       return;
     }
@@ -374,8 +484,8 @@ class Battle {
   }
   hitHero(u, dmg, reach, back, d) {
     const h = this.hero; if (h.ghost || h.hp <= 0) return false;
-    const f = (h.x - u.x) * d; if (f < -back || f > reach) return false;
-    this.hurtHero(dmg, u); return true;
+    const f = (h.x - u.x) * d; if (f < -back || f > reach) return false; if (h.sky > 55 && !u.big && !u.boss && !u.fly && !u.ranged) return false;      /* he is over their heads */
+    this.hurtHero(dmg, u, { melee: 1 }); return true;
   }
   stepBomb(u, dt) {
     if (u.team === 1) {
@@ -435,29 +545,87 @@ class Battle {
     }
   }
 
+  /* ---------- what monsters do besides hitting ---------- */
+  /* everyone on the hero's side within r of x takes this */
+  blast(x, r, dmg, o) {
+    for (const u of this.units) if (u.team === 0 && u.alive && !(u.fly && !u.low) && Math.abs(u.x - x) < r + (u.big ? 26 : 0)) this.hurt(u, dmg * TUNE.ally, { by: 'blast', kb: 44, pop: o.hard ? 260 : 0, dirn: u.x >= x ? 1 : -1, freeze: o.ice });
+    const h = this.hero; if (h.hp > 0 && !h.ghost && Math.abs(h.x - x) < r && h.air < 40) this.hurtHero(dmg, { freeze: o.ice, x }, { hard: o.hard, dirn: h.x >= x ? 1 : -1, zone: 1 }); if (x - r < W.front && this.gate.hp > 0) this.hurtGate(dmg * TUNE.gate);
+  }
+  /* picks one of its attacks if someone is at the right distance. Only a few may be up to something at the same moment */
+  plan(u) {
+    u.actT = 0.35 + this.rnd() * 0.4; if (this.state !== 'fight' || u.x > W.len - 90 || u.root > 0) return false; let n = 0; for (const o of this.units) if (o.act && o.alive && o.act.d.k !== 'guard') n++; if (n > Math.floor(1 + this.wave / TUNE.busy)) return false;
+    if (u.x < W.front + 130 && Math.abs(this.hero.x - u.x) > 220) return false; const h = this.hero, list = ACT[u.id], say = []; let t = null, bd = 1e9; for (const o of this.units) if (o.team === 0 && o.alive && !o.fly) { const d = u.x - o.x; if (d > -60 && d < bd) { bd = d; t = o; } } const hd = Math.abs(u.x - h.x), hero = h.hp > 0 && !h.ghost && (h.x < u.x + 60 || hd < 200);
+    for (const d of list) { if ((u['cd_' + d.k] || 0) > this.time) continue; let q = null; if (hero && hd >= d.min && hd <= d.max && (!t || this.rnd() < 0.7 || hd < bd)) q = h; else if (t && bd >= d.min && bd <= d.max) q = t; if (q) say.push([d, q]); } if (!say.length || this.rnd() < 0.25) return false;
+    const [d, q] = say[Math.floor(this.rnd() * say.length)]; u.act = { d, t: 0, p: 0, tgt: q, x: q.x, hit: {}, dir: q.x >= u.x ? 1 : -1 }; u.atkT = -1; u.at = 0; u.face = u.act.dir; u['cd_' + d.k] = this.time + d.cd * TUNE.cd * (1 + Math.max(0, 9 - this.wave) * 0.12) * (0.8 + this.rnd() * 0.5); if (d.k === 'aim' || d.k === 'rain') u.act.x = q.x; this.e('tell', { uid: u.uid, k: d.k, x: u.x, big: u.big }); return true;
+  }
+  stepAct(u, dt) {
+    const a = u.act, d = a.d, q = a.tgt, h = this.hero, dmg = this.power(u) * (d.dmg || 1); a.t += dt; const end = (cool) => { u.act = null; u.actT = (1.2 + this.rnd() * 1.6) * TUNE.cd; u.cdT = Math.max(u.cdT, cool || 0.5); u.anim = 'idle'; u.y = u.fly || 0; u.h = 0; }, next = () => { a.p++; a.t = 0; u.at = 0; }, live = q && (q.hero ? h.hp > 0 : q.alive);
+    if (d.k === 'guard') { u.anim = 'block'; u.face = h.hp > 0 && Math.abs(h.x - u.x) < 260 ? (h.x >= u.x ? 1 : -1) : u.face; if (a.t > d.dur) end(0.1); return; }
+    if (a.p === 0) {      /* the warning */
+      u.anim = { leap: 'crouch', jump: 'crouch', charge: 'roar', roll: 'roar', lunge: 'crouch', blink: 'crouch', dive: 'crouch', quake: 'heft', pound: 'heft', crescent: 'heft', throw: 'throw', fan: 'throw', web: 'throw' }[d.k] || 'cast'; if (live && a.t < d.wind * 0.72 && d.k !== 'rain' && d.k !== 'storm') { a.x = q.x; a.dir = q.x >= u.x ? 1 : -1; u.face = a.dir; }
+      if (d.k === 'aim') { u.anim = 'aim'; } if (a.t < d.wind) return; next();
+      if (d.k === 'rain') { for (let i = 0; i < (d.n || 1); i++) this.fx.push({ k: 'zone', what: 'volley', x: L.clamp(a.x + (i ? (i % 2 ? 1 : -1) * 95 * Math.ceil(i / 2) : 0), W.front, W.heroMax), r: d.r, dmg, ice: d.ice ? 1.1 : 0, t: 0, wait: 0.75 + i * 0.12, all: 0.75 + i * 0.12 }); this.e('twang', { x: u.x }); return end(0.8); }
+      if (d.k === 'storm') { for (let i = 0; i < d.n; i++) this.fx.push({ k: 'zone', what: 'zap', x: L.clamp((h.hp > 0 && i < 2 ? h.x : a.x) + (this.rnd() - 0.5) * 60 + (i ? (i % 2 ? 1 : -1) * 130 * Math.ceil(i / 2) : 0), W.front, W.heroMax), r: d.r, dmg, t: 0, wait: 0.8 + i * 0.22, all: 0.8 + i * 0.22 }); return end(0.8); }
+      if (d.k === 'quake' || d.k === 'crescent') { this.e(d.k === 'quake' ? 'slam' : 'swoosh', { x: u.x + a.dir * 70 * u.scale, big: 1, k: d.k }); this.fx.push({ k: d.k, x: u.x + a.dir * 80, x0: u.x, dir: a.dir, sp: d.k === 'quake' ? 470 : 640, go: d.go, dmg, from: u, t: 0, hit: {} }); if (d.k === 'quake') this.blast(u.x + a.dir * 60, 90, dmg, { hard: 1 }); return; }
+      if (d.k === 'pound') { this.e('slam', { x: u.x + a.dir * 50 * u.scale, big: u.big, r: d.r }); this.e('smash', { x: u.x + a.dir * 50 * u.scale, r: d.r, foe: 1 }); this.blast(u.x + a.dir * 44, d.r, dmg, { hard: 1 }); return; }
+      if (d.k === 'throw' || d.k === 'web') { if (live) this.shoot({ x: u.x + a.dir * 30, y: 96 * u.scale, team: 1, dmg, tgt: q, from: u, kind: d.k === 'web' ? 'web' : d.what, sp: d.k === 'web' ? 520 : 480 }); this.e('swoosh', { x: u.x }); return; }
+      if (d.k === 'fan') { if (live) for (let i = 0; i < d.n; i++) this.shoot({ x: u.x + a.dir * 26, y: 90 + u.y, at: q.x + (i - (d.n - 1) / 2) * 74, team: 1, dmg, tgt: q, from: u, kind: 'feather', sp: 620 }); this.e('swoosh', { x: u.x }); return; }
+      if (d.k === 'hex') { if (live) for (let i = 0; i < d.n; i++) this.shoot({ x: u.x + a.dir * (20 - i * 26), y: 120 + i * 24, at: q.x + (i - 1) * 40, team: 1, dmg, tgt: q, from: u, kind: 'skull', sp: 250 + i * 34 }); this.e('hex', { x: u.x }); return end(1); }
+      if (d.k === 'summon') { for (let i = 0; i < d.n; i++) { const c = this.addEnemy(d.id, L.clamp(u.x - 50 + i * 80, W.front + 60, W.spawn)); c.extra = 1; c.rise = 0.7; c.stun = 0.7; this.e('rise', { x: c.x }); } return end(1); }
+      if (d.k === 'aim') { this.e('bang', { x: u.x, big: 1 }); this.e('beam', { x: u.x, x2: a.x, y: 70 }); if (q && q.hero ? Math.abs(h.x - a.x) < 46 : false) this.hurtHero(dmg, u, { shot: { dmg, kind: 'bullet', from: u }, dirn: a.dir, hard: 1 }); else if (q && !q.hero && q.alive) this.hurt(q, dmg, { by: 'blast', shot: 1, dirn: a.dir }); return end(0.9); }
+      if (d.k === 'blink') { this.e('vanish', { x: u.x }); if (live) { u.x = L.clamp(q.x + (q.hero ? -h.face : -1) * 74, W.front + 10, W.spawn); u.face = q.x >= u.x ? 1 : -1; a.dir = u.face; } this.e('vanish', { x: u.x, in: 1 }); return; }
+      a.x0 = u.x; a.far = L.clamp(a.x - a.dir * (d.k === 'leap' || d.k === 'jump' ? 24 : 0), W.front + 8, W.spawn); if (d.k === 'charge' || d.k === 'roll') this.e('rush', { x: u.x, uid: u.uid }); return;
+    }
+    if (a.p === 1) {      /* the deed */
+      if (d.k === 'leap' || d.k === 'jump') { const T = d.k === 'jump' ? 0.72 : 0.44, H = d.k === 'jump' ? 250 : 105, p = Math.min(1, a.t / T); u.anim = 'leap'; u.x = L.lerp(a.x0, a.far, p); u.y = (u.fly || 0) + Math.sin(p * Math.PI) * H; if (p < 1) return; u.y = u.fly || 0; if (d.k === 'jump') { this.e('slam', { x: u.x, big: 1 }); this.e('smash', { x: u.x, r: d.r, foe: 1 }); this.blast(u.x, d.r, dmg, { hard: 1 }); } else { this.e('land', { x: u.x }); if (h.hp > 0 && !h.ghost && Math.abs(h.x - u.x) < 62) this.hurtHero(dmg, u, { melee: 1, dirn: a.dir }); else { let t = null; for (const o of this.units) if (o.team === 0 && o.alive && !o.fly && Math.abs(o.x - u.x) < 66) { t = o; break; } if (t) this.hurt(t, dmg, { by: 'blast', kb: 30, dirn: a.dir }); } } if (u.act) next(); return; }
+      if (d.k === 'charge' || d.k === 'roll' || d.k === 'lunge') {
+        const sp = d.k === 'lunge' ? 620 : d.sp, v = a.dir * sp * dt; u.anim = d.k === 'lunge' ? 'thrust' : 'charge'; const x0 = u.x; u.x = L.clamp(u.x + v, W.front + 6, W.spawn + 20); const w = d.k === 'lunge' ? 78 : u.big || d.k === 'roll' ? 74 : 56;
+        if (h.hp > 0 && !h.ghost && !a.hit.h && Math.abs(h.x - u.x) < w) { a.hit.h = 1; this.hurtHero(dmg, u, { melee: 1, hard: 1, dirn: a.dir }); if (!u.act) return; if (d.k === 'lunge') return next(); } for (const o of this.units) if (o.team === 0 && o.alive && !o.fly && !a.hit[o.uid] && Math.abs(o.x - u.x) < w) { a.hit[o.uid] = 1; this.hurt(o, dmg * TUNE.ally, { by: 'blast', kb: 60, pop: 240, dirn: a.dir }); }
+        const gone = Math.abs(u.x - a.x0), stop = d.k === 'roll' ? Math.max(420, Math.abs(a.far - a.x0) + 260) : d.k === 'lunge' ? 130 : Math.abs(a.far - a.x0) + 70; if (a.dir < 0 && u.x <= W.front + 8) { this.hurtGate(dmg * TUNE.gate); this.e('slam', { x: u.x, big: u.big }); return next(); } if (gone > stop || a.t > 1.6 || Math.abs(u.x - x0) < 0.01) next(); return;
+      }
+      if (d.k === 'dive') { const T = 0.42, p = Math.min(1, a.t / T); u.anim = 'atk'; u.wind = T; u.atkD = T * 2; u.x = L.lerp(a.x0, a.far, p); u.y = L.lerp(u.fly, 34, L.ease(p)); if (p < 1) return; if (h.hp > 0 && !h.ghost && Math.abs(h.x - u.x) < 56) this.hurtHero(dmg, u, { melee: 1, dirn: a.dir }); else for (const o of this.units) if (o.team === 0 && o.alive && Math.abs(o.x - u.x) < 56) { this.hurt(o, dmg, { by: 'blast', kb: 20, dirn: a.dir }); break; } if (u.act) next(); return; }
+      if (d.k === 'blink') { u.anim = 'atk'; u.wind = 0.34; u.atkD = 0.62; u.at = a.t; a.swing = a.t; if (a.t < 0.34) return; if (!a.done) { a.done = 1; this.e('clash', { x: u.x + u.face * 50, team: 1 }); if (h.hp > 0 && !h.ghost && Math.abs(h.x - u.x) < 104 && (h.x - u.x) * u.face > -30) this.hurtHero(dmg, u, { melee: 1, hard: 1, dirn: u.face }); else if (q && !q.hero && q.alive && Math.abs(q.x - u.x) < 104) this.hurt(q, dmg, { by: 'blast', kb: 20, dirn: u.face }); } if (u.act && a.t > 0.62) end(0.9); return; }
+      /* what is thrown or slammed leaves them open for a moment */ u.anim = d.k === 'throw' || d.k === 'fan' || d.k === 'web' ? 'throw' : 'heft'; if (a.t > 0.55) end(0.7); return;
+    }
+    /* getting their breath back: this is when to strike */
+    if (d.k === 'dive') { u.anim = 'walk'; u.y = Math.min(u.fly, u.y + dt * 190); if (u.y >= u.fly) end(0.4); return; }
+    u.anim = d.k === 'charge' || d.k === 'roll' ? 'pant' : 'land'; if (a.t > (d.k === 'charge' || d.k === 'roll' ? 0.85 : d.k === 'jump' ? 0.8 : 0.38)) end(0.3);
+  }
+
   /* ---------- damage ---------- */
   hurt(u, dmg, src) {
     if (!u.alive) return;
     if (u.shield && src.shot) { dmg *= 1 - u.shield; this.e('block', { x: u.x, y: 60 }); }
+    if (u.elite === 'stone' && src.shot) dmg *= 0.55;
+    /* a raised guard stops everything from the front except the heavy blows */
+    if (u.act && u.act.d.k === 'guard' && src.by !== 'burn') { const front = (src.dirn || 1) * u.face < 0; if (src.smash || src.by === 'cut' || src.by === 'thunder') { u.act = null; u.actT = 3; u.stun = 1.2; u.brk = 1.3; this.e('break', { x: u.x, uid: u.uid }); } else if (front) { dmg *= 0.12; src = Object.assign({}, src, { kb: Math.min(10, src.kb || 0), pop: 0, reel: 0 }); this.e('block', { x: u.x, y: 66, uid: u.uid }); if (src.man) { this.hero.kv = -this.hero.face * 170; } } }
+    if (u.brk > 0) dmg *= 1.5; if (u.h > 24 && src.by === 'sword') dmg *= 1.25;
+    /* armour gives way when it is hit hard enough, often enough */
+    if (src.poise && u.alive && !(u.brk > 0)) { u.poise += src.poise; const need = u.boss ? 190 : u.big ? 120 : u.stiff || u.heavy ? 64 : 1e9; if (u.poise >= need) { u.poise = 0; u.act = null; u.actT = Math.max(u.actT, 2); u.atkT = -1; u.stun = u.boss ? 1.4 : 1.7; u.brk = u.stun + 0.2; this.e('break', { x: u.x, uid: u.uid, big: u.big }); } }
     if (u.team === 0 && this.deathlessT > 0 && u.hp - dmg < 1) dmg = Math.max(0, u.hp - 1);
     u.hp -= dmg;
-    if (!src.quiet) { u.flash = 0.13; this.e('hit', { x: u.x, y: u.y + 62 * u.scale, dmg, crit: src.crit, team: u.team, by: src.by, uid: u.uid }); }
+    if (!src.quiet) { u.flash = 0.13; this.e('hit', { x: u.x, y: u.y + (u.h || 0) + 62 * u.scale, dmg, crit: src.crit, team: u.team, by: src.by, uid: u.uid }); }
     if (src.burn) { u.burnD = u.burnT > 0 ? Math.max(u.burnD, src.burn) : src.burn; u.burnT = 3; }
     if (src.slow && !u.boss) { u.slowT = Math.max(u.slowT, src.slow); u.slowF = 0.5; }
     if (src.freeze && u.frostSafe <= 0) {
       if (u.boss || u.big) { u.slowT = Math.max(u.slowT, src.freeze + 0.6); u.slowF = 0.6; } else { u.frozen = src.freeze; u.frostSafe = src.freeze + 1.7; }
       this.e('ice', { x: u.x, y: u.y + 50 });
     }
-    if (src.kb && !u.stiff && !u.boss && !u.giant) {
+    if (src.pop && u.alive) { const k = u.boss || u.giant || u.big ? 0 : u.stiff ? 0.5 : u.heavy ? 0.62 : 1; if (k && !u.fly) { u.vy = Math.max(u.vy, src.pop * k); u.h = Math.max(u.h, 1); u.atkT = -1; if (u.act && src.smash) { u.act = null; u.actT = Math.max(u.actT, 1.6); } } }
+    if (u.act && src.smash && !u.big && !u.boss && u.act.p === 0) { u.act = null; u.actT = Math.max(u.actT, 1.6); }
+    if (src.kb && !u.stiff && !u.boss && !u.giant && !(u.act && u.act.p === 1 && !src.smash)) {
       const k = src.kb * (u.heavy ? 0.45 : 1); u.kv = (src.dirn || (u.team ? 1 : -1)) * Math.sqrt(2 * 620 * k);
       if (k > 16) { u.stun = src.reel || 0.2; if (u.atkT >= 0 && u.hits < u.multi) { u.atkT = -1; } }
     }
     if (u.hp <= 0) this.kill(u, src);
   }
-  hurtHero(dmg, u) {
-    const h = this.hero; if (h.safe > 0 || h.ghost || h.hp <= 0 || this.state !== 'fight') return;
+  hurtHero(dmg, u, src) {
+    const h = this.hero; if (h.ghost || h.hp <= 0 || this.state !== 'fight') return; if (h.safe > 0) { if (h.move === 'dash') this.e('dodge', { x: h.x }); return; }
+    if (this.parried(u, src)) return; if (src && (src.hard || src.zone)) dmg *= TUNE.hero;
     if (this.deathlessT > 0) dmg = Math.min(dmg, h.hp - 1);
-    h.hp -= dmg; h.calm = 0; h.flash = 0.16; this.e('ouch', { x: h.x, dmg, y: 80 });
+    h.hp -= dmg; h.calm = 0; h.flash = 0.16; const hard = !!(src && src.hard) || dmg > h.mhp * 0.17; this.e('ouch', { x: h.x, dmg, y: 80, hard }); if (hard) { h.hits = 0; h.hitsT = 0; }
+    if (hard && !(h.man && h.atkT >= 0 && h.combo === 3)) { const d = src && src.dirn || (u && u.x !== undefined ? (h.x >= u.x ? 1 : -1) : -h.face); h.kv = d * 420; h.reelT = 0.34; h.at = 0; h.safe = 0.75; h.want = null; h.link = 0; h.linkT = 0; }
+    if (u && u.elite === 'leech' && u.alive) { u.hp = Math.min(u.mhp, u.hp + dmg * 1.5); this.e('heal', { x: u.x, y: 60, bad: 1 }); }
     if (u && u.freeze) h.slowT = 1.1;
     if (h.hp <= 0) { h.hp = 0; h.anim = 'die'; h.at = 0; this.down('hero'); }
   }
@@ -478,8 +646,11 @@ class Battle {
   }
   kill(u, src) {
     u.alive = false; u.hp = 0; u.dieT = 0; u.anim = 'die';
-    this.e('die', { x: u.x, y: u.y, id: u.id, team: u.team, big: u.big, by: src.by, z: u.z, face: u.face, scale: u.scale });
+    this.e('die', { x: u.x, y: u.y + u.h, id: u.id, uid: u.uid, team: u.team, big: u.big, by: src.by, z: u.z, face: u.face, scale: u.scale, hard: !!(src.smash || src.by === 'revive' || src.by === 'thunder'), dirn: src.dirn || (u.team ? 1 : -1), kb: src.kb || 0, elite: u.elite }); u.act = null;
     if (u.team !== 1) return;
+    if (u.elite === 'burst') this.fx.push({ k: 'mine', x: u.x, t: 0, wait: 0.55, r: 120, dmg: u.dmg * 1.3, uid: u.uid });
+    /* not every zombie stays down: what is left of it crawls on, unless it was burnt or smashed */
+    if (this.mode === 'classic' && CRAWL[u.id] && this.wave > 1 && !src.smash && !src.burn && src.by !== 'burn' && !u.elite && this.rnd() < CRAWL[u.id] * TUNE.crawl) { const c = this.addEnemy('crawl', u.x); c.hp = c.mhp = Math.max(8, u.mhp * 0.32); c.dmg = u.dmg * 0.7; c.z = u.z; c.stun = 0.85; c.rise = 0.85; c.extra = 1; c.kv = 0; }
     const s = this.stat; s.killed++;
     if (src.by === 'sword') s.swordK++;
     if (src.by === 'cut') s.cutK++;
@@ -531,23 +702,25 @@ class Battle {
 
   /* ---------- things in the air ---------- */
   shoot(o) {
-    const t = o.tgt; o.sx = o.x; o.sy = o.y;
-    const tx = o.gate ? W.front - 20 : t.x, ty = o.gate ? 90 : (t.fly ? t.y + 40 : t.tall ? 150 : 56 * (t.scale || 1));
+    const t = o.tgt; o.sx = o.x; o.sy = o.y; o.uid = UID++;
+    const tx = o.gate ? W.front - 20 : o.at !== undefined ? o.at : t.x, ty = o.ty0 !== undefined ? o.ty0 : o.gate ? 90 : (t.fly ? t.y + 40 : t.tall ? 150 : 56 * (t.scale || 1));
     o.tx = tx; o.ty = ty; o.p = 0; const dist = Math.abs(tx - o.x) + 1; o.dur = Math.max(0.09, dist / o.sp);
-    o.arc = o.kind === 'bullet' || o.kind === 'knife' ? 4 : Math.min(74, dist * 0.13); o.dirn = tx >= o.x ? 1 : -1;
+    o.arc = o.kind === 'bullet' || o.kind === 'knife' || o.kind === 'feather' ? 4 : o.kind === 'axe' || o.kind === 'web' ? Math.min(110, dist * 0.26) : Math.min(74, dist * 0.13); o.dirn = tx >= o.x ? 1 : -1;
     this.shots.push(o);
   }
   stepShots(dt) {
     for (let i = this.shots.length - 1; i >= 0; i--) {
       const s = this.shots[i]; s.p += dt / s.dur;
       const t = s.tgt;
+      if (s.kind === 'skull' && t && t.hero) { s.tx += L.clamp(t.x - s.tx, -190 * dt, 190 * dt); }      /* cursed skulls turn after him, slowly */
       if (t && !s.gate && (t.hero ? s.p < 0.45 : t.alive)) { s.tx = t.hero ? s.tx : t.x; if (t.fly) s.ty = t.y + 40; }   /* arrows follow units, but the hero can step out of the way */
       const p = Math.min(1, s.p); s.x = L.lerp(s.sx, s.tx, p); s.y = L.lerp(s.sy, s.ty, p) + Math.sin(p * Math.PI) * s.arc;
       s.ang = Math.atan2(-(s.ty - s.sy + Math.cos(p * Math.PI) * Math.PI * s.arc), s.tx - s.sx);
       if (s.p < 1) continue;
       this.shots.splice(i, 1);
       if (s.gate) { this.hurtGate(s.dmg); continue; }
-      if (t.hero) { if (Math.abs(this.hero.x - s.tx) < 44) this.hurtHero(s.dmg, { freeze: s.freeze }); else this.e('stick', { x: s.tx, kind: s.kind, dirn: s.dirn }); continue; }
+      if (!t) { this.e('stick', { x: s.tx, kind: s.kind, dirn: s.dirn }); continue; }
+      if (t.hero) { if (Math.abs(this.hero.x - s.tx) < 44) { this.hurtHero(s.dmg, { freeze: s.freeze }, { shot: s, dirn: s.dirn }); if (s.kind === 'web' && !(this.hero.safe > 0)) { this.hero.slowT = 2.2; this.e('webbed', { x: this.hero.x }); } } else this.e('stick', { x: s.tx, kind: s.kind, dirn: s.dirn }); continue; }
       if (t.alive) { if (s.by === 'bow') this.stat.heroHits++; this.hurt(t, s.dmg, { by: s.by || 'tower', crit: s.crit, shot: 1, freeze: s.freeze, kb: s.by === 'bow' ? 14 : 0, dirn: s.dirn }); }
       else this.e('stick', { x: s.tx, kind: s.kind, dirn: s.dirn });
       if (s.boom) { this.e('boom', { x: s.tx, y: s.ty, r: s.boom, small: 1 }); for (const o of this.units) if (o !== t && o.team === 1 && o.alive && Math.abs(o.x - s.tx) < s.boom && Math.abs((o.fly || 0) - (t.fly || 0)) < 120) this.hurt(o, s.dmg * 0.55, { by: 'bow', kb: 8, dirn: Math.sign(o.x - s.tx) || 1 }); }
@@ -596,10 +769,16 @@ class Battle {
   stepFx(dt) {
     for (let i = this.fx.length - 1; i >= 0; i--) {
       const f = this.fx[i]; f.t = (f.t || 0) + dt; let done = false;
-      if (f.k === 'cut') {
-        f.x += f.dir * 940 * dt;
-        for (const u of this.units) if (u.team === 1 && u.alive && !f.hit[u.uid] && (u.x - f.x0) * f.dir > -50 && (u.x - f.x) * f.dir < 26 && u.y < 190) { f.hit[u.uid] = 1; this.hurt(u, f.v, { by: 'cut', kb: 90, dirn: f.dir }); }
-        done = Math.abs(f.x - f.x0) > 460;
+      if (f.k === 'mine') { f.wait -= dt; if (f.wait <= 0) { done = true; this.e('boom', { x: f.x, y: 40, r: f.r }); this.blast(f.x, f.r, f.dmg, { hard: 1 }); for (const u of this.units) if (u.team === 1 && u.alive && Math.abs(u.x - f.x) < f.r) this.hurt(u, f.dmg * 2.2, { by: 'boom', kb: 60, pop: 300, dirn: u.x >= f.x ? 1 : -1 }); } }
+      else if (f.k === 'quake' || f.k === 'crescent') {      /* a wave along the ground, or a flying sickle. Jump over the first, cut through the second */
+        const x0 = f.x; f.x += f.dir * f.sp * dt; const h = this.hero; if (!f.did && (h.x - x0) * f.dir > -30 && (h.x - f.x) * f.dir < 30) { if (f.k === 'quake' && h.air > 24) { f.did = 1; this.e('dodge', { x: h.x }); } else { f.did = 1; this.hurtHero(f.dmg, f.from, { hard: 1, dirn: f.dir }); } }
+        for (const u of this.units) if (u.team === 0 && u.alive && !f.hit[u.uid] && !u.fly && (u.x - x0) * f.dir > -20 && (u.x - f.x) * f.dir < 20) { f.hit[u.uid] = 1; this.hurt(u, f.dmg * TUNE.ally, { by: 'quake', kb: 40, pop: 240, dirn: f.dir }); }
+        if (this.gate.hp > 0 && f.x < W.front && !f.gate) { f.gate = 1; this.hurtGate(f.dmg * TUNE.gate); } done = Math.abs(f.x - f.x0) > f.go || f.x < W.gate - 60;
+      } else if (f.k === 'zone') { f.wait -= dt; if (f.wait <= 0) { done = true; this.e(f.what, { x: f.x, y: 0, r: f.r, foe: 1 }); this.blast(f.x, f.r, f.dmg, { ice: f.ice, dirn: 0, hard: f.what === 'zap', shot: f.what !== 'zap' }); } }
+      else if (f.k === 'cut') {
+        f.x += f.dir * (f.big ? 1150 : 940) * dt;
+        for (const u of this.units) if (u.team === 1 && u.alive && !f.hit[u.uid] && (u.x - f.x0) * f.dir > -50 && (u.x - f.x) * f.dir < 26 && u.y < 190) { f.hit[u.uid] = 1; this.hurt(u, f.v, { by: 'cut', kb: 90, pop: f.big ? 280 : 0, dirn: f.dir, smash: f.big, poise: 40 }); }
+        done = Math.abs(f.x - f.x0) > (f.big ? 720 : 460); if (!done) this.clearShots(f.x, 70);
       } else if (f.k === 'bolt') {
         f.wait -= dt;
         if (f.wait <= 0) { done = true; if (f.u.alive) { this.e(f.gr ? 'hands' : 'zap', { x: f.u.x, y: f.u.y }); if (f.gr) f.u.root = Math.max(f.u.root, f.u.big ? f.dur * 0.4 : f.dur); else if (!f.u.stiff) f.u.stun = 0.35; const u = f.u; u.burnD = u.burnT > 0 ? Math.max(u.burnD, f.burn) : f.burn; u.burnT = Math.max(u.burnT, f.dur); this.hurt(u, f.v, { by: 'thunder', crit: f.v > 60 }); } }

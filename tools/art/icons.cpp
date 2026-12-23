@@ -9,7 +9,11 @@ static F puff(F d, F z, F h, F w) { F e = sat(-d / w); return smax(d, fabsf(z) -
 static F heart2(V2 p, F s) { p.x = fabsf(p.x) / s; p.y = p.y / s + .52f; if (p.y + p.x > 1) return (len(p - v2(.25f, .75f)) - sqrtf(2.f) / 4) * s; F a = dot(p - v2(0, 1), p - v2(0, 1)), m = fmax2(p.x + p.y, 0) * .5f; F b = dot(p - v2(m, m), p - v2(m, m)); return sqrtf(fmin2(a, b)) * (p.x - p.y > 0 ? 1 : -1) * s; }
 static F moon2(V2 p, F R, F r, F dx) { return fmax2(len(p) - R, -(len(p - v2(dx, dx * .35f)) - r)); }
 static Out* OP; static VM MM;
-static void ic(const char* n, F yaw, F tilt, const Map& mp, F lw = 2.9f, F res = 1.9f, F half = 54) { std::string nm = std::string("ic/") + n; if (!SHOT.want(nm)) return; Frame f{-half, -half, half, half, -70, 70}; f.res = SHOT.draft ? 1.2f : res; f.ss = SHOT.draft ? 2 : 3; f.lw = lw; f.iw = 1.1f; f.aoR = 13; f.lineDz = 3; Light L; L.shLen = 80; Img m = render([&](V3 p, Hit& h) { mp(look(p, yaw, tilt), h); }, MM, f, L); OP->put(nm, m); }
+static void ic(const char* n, F yaw, F tilt, const Map& mp, F lw = 2.9f, F res = 1.9f, F half = 54) { std::string nm = std::string("ic/") + n; if (!SHOT.want(nm)) return; Frame f{-half, -half, half, half, -70, 70};
+#ifdef LVZ_MESH
+  if (MESH) { MESH->piece(nm, mp, MM, f); return; }
+#endif
+  f.res = SHOT.draft ? 1.2f : res; f.ss = SHOT.draft ? 2 : 3; f.lw = lw; f.iw = 1.1f; f.aoR = 13; f.lineDz = 3; Light L; L.shLen = 80; Img m = render([&](V3 p, Hit& h) { mp(look(p, yaw, tilt), h); }, MM, f, L); OP->put(nm, m); }
 #define M [=](V3 q, Hit& h)
 static V3 mx(V3 q) { return v3(fabsf(q.x), q.y, q.z); }
 static F stk(V3 q, std::initializer_list<V3> l, F r) { F d = 1e9f; const V3* b = l.begin(); for (size_t i = 0; i + 1 < l.size(); i++) d = fmin2(d, cap(q, b[i], b[i + 1], r)); return d; }

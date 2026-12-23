@@ -37,7 +37,7 @@ L.freshSave = function () {
     cons: { rice: 2, feast: 0, cup: 1, pot: 0 }, ch: c,
     classic: freshSide('classic'), rising: freshSide('rising'),
     packs: 0, daily: { last: '', n: 0 }, ach: {}, st: {}, seen: {},
-    set: { music: 0.7, sfx: 0.9, shake: true, words: true, turn: 'auto' }
+    set: { music: 0.7, sfx: 0.9, shake: true, words: true, turn: 'auto', flat: 'off' }
   };
 };
 function merge(base, got) {        /* keeps old saves loading after the game changes */

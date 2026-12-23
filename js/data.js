@@ -98,6 +98,7 @@ D.AL = {
 D.EN = {
   /* classic campaign */
   sh0: { name: 'Shambler', hp: 40, dmg: 7, r: 62, cd: 1.35, sp: 46, pts: 1 },
+  crawl: { name: 'Crawler', hp: 18, dmg: 8, r: 54, cd: 1.1, sp: 74, pts: 0.4 },
   shA: { name: 'Axe Shambler', hp: 60, dmg: 12, r: 66, cd: 1.35, sp: 46, pts: 1.5 },
   shS: { name: 'Sword Shambler', hp: 105, dmg: 17, r: 70, cd: 1.35, sp: 46, pts: 2.1 },
   shH: { name: 'Hammer Shambler', hp: 210, dmg: 35, r: 70, cd: 1.7, sp: 44, pts: 3.8 },

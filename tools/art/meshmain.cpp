@@ -1,0 +1,5 @@
+// Makes the 3D models of the characters. ./mesh [-d density] [-f fineness] out-folder unit [unit ...]; "w/" makes all weapons
+#include "body.h"
+Shot SHOT; Mesher* MESH = nullptr;
+void heads1(Out&); void heads2(Out&); void heads3(Out&); void bodies1(Out&); void bodies2(Out&); void gearw(Out&); void beasts(Out&); void icons(Out&);
+int main(int argc, char** argv) { F d = 1, f = 1; std::string dir; Out o("/tmp/mesh_unused"); for (int i = 1; i < argc; i++) { std::string a = argv[i]; if (a == "-d") { d = atof(argv[++i]); continue; } if (a == "-f") { f = atof(argv[++i]); continue; } if (dir.empty()) { dir = a; continue; } Mesher M; M.unit = a; M.out = dir; M.dens = d; M.fine = f; MESH = &M; SHOT.only = a; if (a == "ic/") { M.pickOnly = {"coin", "gem", "balls", "flag", "presentred", "presentblue", "presentgold", "skull", "dragon", "dseg", "again", "heart"}; icons(o); } else if (a == "w/") gearw(o); else { heads1(o); heads2(o); heads3(o); bodies1(o); bodies2(o); beasts(o); } M.finish(); MESH = nullptr; } }
