@@ -16,13 +16,27 @@ def mend_img(a):   # square pinholes left by the tracer's coarse pass
         if k.sum() >= 12 and k.mean() > .55: m[sl][k] = 255; c += 1
     if c: a = a.copy(); mm = cv2.dilate(m, np.ones((3, 3), np.uint8)); a[..., :3] = cv2.inpaint(np.ascontiguousarray(a[..., :3]), mm, 4, cv2.INPAINT_TELEA); a[..., 3] = np.where(m > 0, 255, a[..., 3])
     return a
+def crown(a, R):   # a tree taller than the picture gets a rounded, leafy top in place of a straight cut
+    top = a[2, :, 3] > 128; lab, n = label(top); al = a[..., 3].astype(np.float32); H, W = al.shape; ys = np.arange(H)[:, None]; done = 0; rng = np.random.default_rng(5)
+    for sl in find_objects(lab):
+        x0, x1 = sl[0].start, sl[0].stop; w = x1 - x0
+        if w < 8 * R: continue
+        e = int(w * .3); xs = np.arange(max(0, x0 - e), min(W, x1 + e)); t = np.abs((xs - (x0 + x1) / 2) / (w / 2)); g = min(.14 * w / R, 24)
+        kx, ky, x, hi = [], [], xs[0] - 9., 0   # leaf tips and the gaps between them
+        while x < xs[-1] + 12: kx.append(x); ky.append(rng.uniform(0, 2.5) if hi else rng.uniform(5, 11)); x += rng.uniform(2.2, 6.4) * R; hi ^= 1
+        d = 2 + R * (g * np.where(t < 1, t ** 2.4, np.clip(1 - (t - 1) / .3, 0, 1)) + np.interp(xs, kx, ky) * np.clip((1.3 - t) / .3, 0, 1)); al[:, xs] *= np.clip((ys - d[None]) * .7 + .5, 0, 1); done += 1
+    if not done: return a
+    al = al.astype(np.uint8); k = int(90 * R); lab, n = label(al[:k] > 60)
+    for i, sl in enumerate(find_objects(lab)):   # leaf tips cut loose
+        if sl[0].stop < k and (lab[sl] == i + 1).sum() < 160 * R: al[sl][lab[sl] == i + 1] = 0
+    a = a.copy(); a[..., 3] = al; print('crown', done); return a
 pathZ = lambda x: 6 + 10 * np.sin(x * .0043) + 5 * np.sin(x * .011 + 1)
 pathW = lambda x: 146 + 9 * np.sin(x * .013) + 6 * np.sin(x * .031 + 2) + np.where((x > 60) & (x < 560), 16, 0)
 S17 = np.sin(np.radians(17)); far = lambda x: (pathZ(x) - pathW(x)) * S17; near = lambda x: (pathZ(x) + pathW(x)) * S17      # edges of the path, down from where feet touch
 R = P['lane0'][3]; tiles = [mend_img(P[f'lane{i}'][0]) for i in range(5)]; step = [round((P[f'lane{i}'][1] - P['lane0'][1]) * R) for i in range(5)]
 full = np.zeros((tiles[0].shape[0], step[4] + tiles[4].shape[1], 4), np.uint8)
 for t, s in zip(tiles, step): full[:, s:s + t.shape[1]] = t
-H, W = full.shape[:2]; X0, Y0 = P['lane0'][1], P['lane0'][2]; X = X0 + (np.arange(W) + .5) / R; Y = (Y0 + (np.arange(H) + .5) / R)[:, None]
+full = crown(full, R); H, W = full.shape[:2]; X0, Y0 = P['lane0'][1], P['lane0'][2]; X = X0 + (np.arange(W) + .5) / R; Y = (Y0 + (np.arange(H) + .5) / R)[:, None]
 ef, en = cv2.blur(far(X)[None].astype(np.float32), (9, 1))[0], cv2.blur(near(X)[None].astype(np.float32), (9, 1))[0]
 def cut(a, k): a = a.copy(); a[..., 3] = (a[..., 3] * np.clip(k, 0, 1)).astype(np.uint8); return a
 EXT = 17

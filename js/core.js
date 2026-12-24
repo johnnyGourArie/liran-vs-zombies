@@ -140,6 +140,11 @@ L.give = function (g, mode) {
   }
   return out;
 };
+/* what was picked up in a battle, in words: "214 coins, 12 balls and a present" */
+L.haul = function (g) {
+  const a = [], put = (n, one, many) => { if (n > 0) a.push(n === 1 ? one : L.fmt(n) + ' ' + many); }; put(Math.round(g.coins), 'a coin', 'coins'); put(g.gems, 'a gem', 'gems'); put(g.balls, 'a ball', 'balls'); put(g.presents.length, 'a present', 'presents');
+  return a.length > 1 ? a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1] : a[0] || '';
+};
 L.nameOf = function (k, mode) {
   const z = mode === 'rising';
   if (k === 'coins') return 'Coins'; if (k === 'gems') return 'Gems'; if (k === 'balls') return 'Pachinko balls';

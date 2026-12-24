@@ -11,9 +11,12 @@ const RIVER = { x0: 770, x1: 1104 };
 const T = A.THEME = {
   valley: { amb: 'pollen', rays: '255,244,200', glint: '255,255,255' },
   night: { night: 1, amb: 'firefly', glint: '190,215,255', tint: 'rgba(26,34,110,.13)' },
+  autumn: { amb: 'maple', rays: '255,228,178', glint: '255,250,230' },
+  dusk: { night: 1, amb: 'maple', glint: '190,235,240', tint: 'rgba(10,50,74,.12)', fog: '120,190,200', fogK: 0.5 },
   snow: { amb: 'snow', rays: '255,255,255', glint: '255,255,255' },
   frost: { night: 1, amb: 'snow', glint: '200,240,255', tint: 'rgba(18,50,120,.12)', fog: '150,190,230' },
   blossom: { amb: 'petal', rays: '255,226,214', glint: '255,250,250' },
+  moon: { night: 1, amb: 'petal', glint: '230,210,255', tint: 'rgba(60,30,110,.12)' },
   ruins: { night: 1, amb: 'wisp', glint: '220,170,200', tint: 'rgba(60,20,70,.12)', fog: '150,110,150' },
   ember: { night: 1, amb: 'ember', lava: 1, glint: '255,230,130', tint: 'rgba(120,24,0,.10)' },
   abyss: { night: 1, amb: 'soul', glint: '190,255,230', tint: 'rgba(10,40,70,.12)', fog: '70,190,170' },
@@ -86,6 +89,7 @@ const CRACK = [[-96, -214, 1], [84, -236, -1], [-116, -96, 1], [112, -118, -1], 
 A.sceneGate = function (c, S, cam, vw, t, b) {
   const gx = W.gate - cam, y = GATEY, m = vw * 0.09, see = (x, r) => x > -r - m && x < vw + r + m; A.farBand(c, vw, () => {
   if (see(W.towers[0] - cam, 130)) at(c, S.G('tower'), W.towers[0] - cam, y);
+  if (see(L.POLEX - cam, 90)) at(c, S.G('pole'), L.POLEX - cam, y + 2, -(S.pole || 0));
   if (see(gx, 230)) {
     const hurt = b ? 1 - b.gate.hp / b.gate.mhp : 0, dead = b && b.gate.hp <= 0, X = gx + (b && b.gate.flash > 0 ? Math.sin(t * 80) * 4 : 0), g = S.G('gate');
     if (!dead) A.swirl(c, X, y - 138, 92, S.rising ? LIGHT.grave : hurt > 0.66 ? LIGHT.worse : hurt > 0.33 ? LIGHT.hurt : LIGHT.live, t); at(c, g, X, y);
@@ -117,20 +121,25 @@ A.sceneRays = function (c, S, vw, t) { if (!S.th.rays) return; c.save(); c.globa
 
 /* drifting petals, snow, fireflies and so on */
 const soft = {};
-function flake(kind) { let s = soft[kind]; if (s) return s; s = soft[kind] = []; if (kind === 'petal') for (const q of [['#ffd6e6', '#f78ab4'], ['#ffeaf2', '#ffb0cc']]) { const c = A.canvas(32, 32), x = c.getContext('2d'), g = x.createLinearGradient(4, 4, 28, 28); g.addColorStop(0, q[0]); g.addColorStop(1, q[1]); x.fillStyle = g; x.translate(16, 16); x.beginPath(); x.moveTo(0, -13); x.bezierCurveTo(12, -11, 12, 7, 0, 13); x.bezierCurveTo(-12, 7, -12, -11, 0, -13); x.fill(); x.strokeStyle = 'rgba(200,60,110,.4)'; x.lineWidth = 1.4; x.beginPath(); x.moveTo(0, -8); x.lineTo(0, 9); x.stroke(); s.push(c); } return s; }
+function flake(kind) { let s = soft[kind]; if (s) return s; s = soft[kind] = []; if (kind === 'petal') for (const q of [['#ffd6e6', '#f78ab4'], ['#ffeaf2', '#ffb0cc']]) { const c = A.canvas(32, 32), x = c.getContext('2d'), g = x.createLinearGradient(4, 4, 28, 28); g.addColorStop(0, q[0]); g.addColorStop(1, q[1]); x.fillStyle = g; x.translate(16, 16); x.beginPath(); x.moveTo(0, -13); x.bezierCurveTo(12, -11, 12, 7, 0, 13); x.bezierCurveTo(-12, 7, -12, -11, 0, -13); x.fill(); x.strokeStyle = 'rgba(200,60,110,.4)'; x.lineWidth = 1.4; x.beginPath(); x.moveTo(0, -8); x.lineTo(0, 9); x.stroke(); s.push(c); }
+  if (kind === 'maple' || kind === 'leaf') for (const col of kind === 'leaf' ? ['#6cb32e', '#9ec738', '#4c9433'] : ['#dc2712', '#f56e12', '#faae1f', '#ae1717']) { const c = A.canvas(96, 96), x = c.getContext('2d'); x.translate(48, 50); x.lineJoin = x.lineCap = 'round'; x.fillStyle = col; x.strokeStyle = 'rgba(70,16,10,.55)'; x.lineWidth = 2.4; if (kind === 'leaf') { x.beginPath(); x.moveTo(0, 40); x.quadraticCurveTo(-27, 4, 0, -42); x.quadraticCurveTo(27, 4, 0, 40); x.fill(); x.stroke(); x.beginPath(); x.moveTo(0, 40); x.lineTo(0, -30); x.stroke(); } else { x.beginPath(); const at = (a, r) => [Math.sin(a) * r, 6 - Math.cos(a) * r], L5 = [[-1.98, 28], [-0.98, 39], [0, 44], [0.98, 39], [1.98, 28]]; x.moveTo(0, 14); for (const [a, r] of L5) { x.lineTo(...at(a - 0.40, r * 0.5)); x.lineTo(...at(a - 0.44, r * 0.72)); x.lineTo(...at(a - 0.14, r * 0.74)); x.lineTo(...at(a, r)); x.lineTo(...at(a + 0.14, r * 0.74)); x.lineTo(...at(a + 0.44, r * 0.72)); x.lineTo(...at(a + 0.40, r * 0.5)); } x.closePath(); x.fill(); x.stroke(); x.beginPath(); x.moveTo(3, 44); x.lineTo(0, 8); for (const [a, r] of L5) { x.moveTo(0, 6); x.lineTo(...at(a, r * 0.76)); } x.stroke(); } s.push(c); }
+  return s; }
 const GLO = { firefly: '#fff07a', pollen: '#fffad2', spore: '#96ff82', ember: '#ff963c', wisp: '#96ffd2', soul: '#b48cff', snow: '#ffffff' };
 A.Ambient = class {
-  constructor(kind) { this.k = kind; this.p = []; const n = { snow: 80, petal: 36, firefly: 24, pollen: 24, spore: 36, ember: 50, wisp: 16, soul: 26 }[kind] || 0; for (let i = 0; i < n; i++) this.p.push({ x: Math.random() * 1700, y: Math.random() * 700, s: Math.random(), a: Math.random() * 6.28 }); }
+  constructor(kind) { this.k = kind; this.p = []; const n = { snow: 80, maple: 30, petal: 36, firefly: 24, pollen: 24, spore: 36, ember: 50, wisp: 16, soul: 26 }[kind] || 0; for (let i = 0; i < n; i++) this.p.push({ x: Math.random() * 1700, y: Math.random() * 700, s: Math.random(), a: Math.random() * 6.28 });
+    /* a few big ones, close to the eye */ this.big = []; if (!L.calm) for (let i = 0, m = { snow: 7, petal: 5, maple: 6, pollen: 3 }[kind] || 0; i < m; i++) this.big.push({ x: Math.random() * 1700, y: Math.random() * 700, s: 0.7 + Math.random() * 0.5, a: Math.random() * 6.28, i }); }
   draw(c, vw, t, dt, dcam) {
-    const k = this.k; c.save(); if (k !== 'petal') c.globalCompositeOperation = k === 'snow' ? 'source-over' : 'lighter';
+    const k = this.k; c.save(); if (k !== 'petal' && k !== 'maple') c.globalCompositeOperation = k === 'snow' ? 'source-over' : 'lighter';
     for (const q of this.p) {
       q.a += dt * (1 + q.s * 2); q.x -= dcam * (0.6 + q.s * 0.7);
-      if (k === 'snow') { q.y += dt * (36 + q.s * 60); q.x -= dt * 14 + Math.sin(q.a) * 0.4; } else if (k === 'petal') { q.y += dt * (30 + q.s * 34); q.x -= dt * (40 + q.s * 30) + Math.sin(q.a) * 0.6; } else if (k === 'ember' || k === 'spore' || k === 'soul') { q.y -= dt * (24 + q.s * 60); q.x += Math.sin(q.a) * 0.6; } else { q.y += Math.sin(q.a) * 0.35; q.x += Math.cos(q.a * 0.7) * 0.5; }
+      if (k === 'snow') { q.y += dt * (36 + q.s * 60); q.x -= dt * 14 + Math.sin(q.a) * 0.4; } else if (k === 'petal' || k === 'maple') { q.y += dt * (30 + q.s * 34); q.x -= dt * (40 + q.s * 30) + Math.sin(q.a) * 0.6; } else if (k === 'ember' || k === 'spore' || k === 'soul') { q.y -= dt * (24 + q.s * 60); q.x += Math.sin(q.a) * 0.6; } else { q.y += Math.sin(q.a) * 0.35; q.x += Math.cos(q.a * 0.7) * 0.5; }
       if (q.y > 730) q.y = -10; if (q.y < -14) q.y = 726; if (q.x < -20) q.x += vw + 40; if (q.x > vw + 20) q.x -= vw + 40;
-      if (k === 'petal') { const r = 5 + q.s * 6; c.save(); c.translate(q.x, q.y); c.rotate(q.a); c.scale(0.55 + Math.sin(q.a * 2) * 0.4, 1); c.drawImage(flake('petal')[q.s < 0.5 ? 0 : 1], -r, -r, r * 2, r * 2); c.restore(); }
+      if (k === 'maple') { const r = 7 + q.s * 8; c.save(); c.translate(q.x, q.y); c.rotate(q.a); c.scale(0.4 + Math.abs(Math.sin(q.a * 1.4)) * 0.6, 1); c.drawImage(flake('maple')[Math.floor(q.s * 3.99)], -r, -r, r * 2, r * 2); c.restore(); }
+      else if (k === 'petal') { const r = 5 + q.s * 6; c.save(); c.translate(q.x, q.y); c.rotate(q.a); c.scale(0.55 + Math.sin(q.a * 2) * 0.4, 1); c.drawImage(flake('petal')[q.s < 0.5 ? 0 : 1], -r, -r, r * 2, r * 2); c.restore(); }
       else if (k === 'snow') { const r = 2 + q.s * 5; c.globalAlpha = 0.5 + q.s * 0.5; halo(c, q.x, q.y, r * 1.5, '#ffffff'); }
       else { const al = (0.4 + 0.6 * Math.abs(Math.sin(q.a))) * (k === 'pollen' ? 0.5 : 1), r = k === 'wisp' ? 16 + q.s * 16 : 6 + q.s * 9; c.globalAlpha = al; halo(c, q.x, q.y, r, GLO[k]); if (k !== 'pollen') { c.globalAlpha = al * 0.9; halo(c, q.x, q.y, r * 0.4, '#ffffff'); } }
     }
+    if (this.big.length) { c.globalCompositeOperation = 'source-over'; const F = flake(k === 'pollen' ? 'leaf' : k); for (const q of this.big) { q.a += dt * 0.9 * q.s; q.x -= dcam * 1.9 + dt * (150 + Math.sin(q.a) * 60) * q.s; q.y += dt * (k === 'snow' ? 190 : 120) * q.s; if (q.y > 780) { q.y = -60; q.x = Math.random() * vw; } if (q.x < -70) q.x += vw + 140; if (q.x > vw + 70) q.x -= vw + 140; const r = (k === 'snow' ? 13 : k === 'petal' ? 22 : 34) * q.s; c.save(); c.globalAlpha = k === 'snow' ? 0.7 : 0.88; c.translate(q.x, q.y); if (k === 'snow') halo(c, 0, 0, r * 1.7, '#ffffff'); else { c.rotate(q.a); c.scale(0.35 + Math.abs(Math.cos(q.a * 1.3)) * 0.65, 1); c.drawImage(F[q.i % F.length], -r, -r, r * 2, r * 2); } c.restore(); } }
     c.restore();
   }
 };

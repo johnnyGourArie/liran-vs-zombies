@@ -38,7 +38,7 @@ for k in ('sky', 'far', 'mid', 'near', 'fore'): sp.append((k, 0, y)); y += P[k][
 M[st + '_a'], s = save('a', sp, q); tot += s
 for pre, nm in (('', 'g'), ('g_', 'gg')):
     if pre + 'gate' not in P: continue
-    g, t, r, f, b, o = [P[pre + k][0] for k in ('gate', 'tower', 'rail', 'bellframe', 'bell', 'portal')]; x1 = max(g.shape[1], 0) + 3; x2 = x1 + o.shape[1] + 3; sp = [(pre + 'gate', 0, 0), (pre + 'portal', x1, 0), (pre + 'tower', x2, 0), (pre + 'rail', x2, t.shape[0] + 3), (pre + 'bellframe', x2 + max(t.shape[1], r.shape[1]) + 3, 0), (pre + 'bell', x2 + max(t.shape[1], r.shape[1]) + 3, f.shape[0] + 3)]
+    g, t, r, f, b, o = [P[pre + k][0] for k in ('gate', 'tower', 'rail', 'bellframe', 'bell', 'portal')]; x1 = max(g.shape[1], 0) + 3; x2 = x1 + o.shape[1] + 3; x3 = x2 + max(t.shape[1], r.shape[1]) + 3 + max(f.shape[1], b.shape[1]) + 3; sp = [(pre + 'pole', x3, 0), (pre + 'gate', 0, 0), (pre + 'portal', x1, 0), (pre + 'tower', x2, 0), (pre + 'rail', x2, t.shape[0] + 3), (pre + 'bellframe', x2 + max(t.shape[1], r.shape[1]) + 3, 0), (pre + 'bell', x2 + max(t.shape[1], r.shape[1]) + 3, f.shape[0] + 3)]
     M[st + '_' + nm], s = save(nm, sp, min(92, q + 6)); tot += s
 glow = [[int(float(a)), int(float(b)), '#' + c, int(float(d))] for a, b, c, d in (l.split() for l in open(gl))] if os.path.exists(gl) else []
 t = open(man).read(); old = json.loads(t[t.index('{'):t.rindex('}') + 1]); old.setdefault('s', {}).update(M); old.setdefault('glow', {})[st] = glow

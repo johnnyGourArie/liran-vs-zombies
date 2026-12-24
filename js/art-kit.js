@@ -203,7 +203,7 @@ A.puppet = function (c, K, st) {
   put(K.body);
   c.save(); c.translate(K.hx || 0, ny); c.rotate(P.head - P.lean * 0.45); put(face(K, st)); c.restore();
   if (K.front) K.front(c, put);
-  if (K.wpn && !K.wpnBack && K.kind !== 'bow') held(K.wpn, P.hx, hy + P.hy, P.wa);
+  if (K.wpn && !K.wpnBack && K.kind !== 'bow') { const B = K.hero && st.blade; if (B) { c.save(); c.translate(P.hx, hy + P.hy); c.rotate(rot(P.wa)); if (B.size !== 1) c.scale(B.size, B.size); if (B.fire || st.mad) A.blaze(c, B, st.t, -16, -66, st.mad); put(K.wpn); if (B.shine && !st.mad) A.blaze(c, B, st.t, -16, -66); c.restore(); } else held(K.wpn, P.hx, hy + P.hy, P.wa); }
   arm(ox - 3, P.hx, P.hy, 1, 2);
   if (K.offFront) { arm(-ox + 8, P.gx, P.gy, 1, 1); held(K.off, P.gx, hy + P.gy, P.ga); }
   c.restore(); return P;

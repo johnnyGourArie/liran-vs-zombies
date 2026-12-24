@@ -181,6 +181,11 @@ D.MAXWAVE = { classic: 70, rising: 30 };
 D.REPLAY = { classic: 50, rising: 30 };   /* wave select opens after this wave */
 D.RISINGAT = 10;                          /* classic wave that opens the second campaign */
 
+/* What the first win of a wave brings besides coins: one of every simple charm to start with, balls and a revive from the big bosses */
+D.PRIZE = {
+  classic: { 1: { power: 1, luck: 1, wealth: 1, haste: 1, peace: 1 }, 20: { balls: 100, revives: 1 }, 30: { balls: 150, revives: 1 }, 40: { balls: 240, revives: 1 }, 50: { balls: 500 } },
+  rising: {}
+};
 /* wave rewards in gems */
 D.MILESTONE = {
   classic: { 10: 5, 20: 10, 30: 15, 40: 20, 50: 100, 60: 40, 70: 150 },
@@ -222,7 +227,7 @@ D.CONS = {
 };
 D.CONSLIST = ['rice', 'feast', 'cup', 'pot'];
 D.SUPPLY = [
-  { id: 'double', name: 'Double Coins Forever', cost: 40, once: 1, desc: 'Coins you pick up are worth double, in both campaigns, for good.' },
+  { id: 'double', name: 'Double Coins Forever', cost: 40, once: 1, desc: 'Every battle pays double the coins, in both campaigns, for good.' },
   { id: 'pWelcome', name: 'Welcome Pack', cost: 25, desc: 'A bit of everything.', give: { balls: 50, revives: 2, rice: 2, feast: 1, cup: 2, pot: 1, luck: 5, gIron: 1, gPike: 1 }, give2: { balls: 50, revives: 2, rice: 2, feast: 1, cup: 2, pot: 1, luck: 5, gOni: 1 } },
   { id: 'pGreat', name: 'Traveler Pack', cost: 35, desc: 'Food, tea and balls for the road.', give: { balls: 100, revives: 2, rice: 5, cup: 5, power: 2, wealth: 2 } },
   { id: 'pSuper', name: 'Captain Pack', cost: 45, desc: 'Food and tea for a whole squad.', give: { balls: 100, revives: 2, feast: 3, pot: 3, luck: 3, haste: 3 } },
@@ -295,14 +300,20 @@ D.ACH = [
   { id: 'rise30', name: 'King of the Dead', desc: 'Finish the Undead Uprising.', gems: 30 }
 ];
 
-/* ---------- stages ---------- */
+/* ---------- stages ----------
+   The valley stays the same place the whole way: gate, bridge, the tree with the banner, the portal. What changes is the season, every ten waves,
+   and the light: odd waves are fought by day, even ones by night. Behind the portal there is no day. */
 D.STAGE = {
-  classic: ['valley', 'night', 'snow', 'blossom', 'ruins', 'ember', 'abyss'],
-  rising: ['cavern', 'marsh', 'ember']
+  classic: [['valley', 'night'], ['autumn', 'dusk'], ['snow', 'frost'], ['blossom', 'moon'], ['ruins'], ['ember'], ['abyss']],
+  rising: [['cavern'], ['marsh'], ['ember']]
 };
-D.STAGENAME = { valley: 'Green Valley', night: 'Lantern Night', snow: 'Snow Pass', frost: 'Frozen Night', blossom: 'Blossom Hill', ruins: 'Fallen Village', cavern: 'The Otherside', ember: 'The Burning Deep', abyss: 'The Otherside', marsh: 'Ghost Marsh' };
-/* winter opens with snowy nights and turns to day halfway through */
-D.stageOf = function (mode, wave) { if (mode === 'classic' && wave > 20 && wave < 26) return 'frost'; const a = D.STAGE[mode]; return a[Math.min(a.length - 1, Math.floor((wave - 1) / 10))]; };
+D.stageOf = function (mode, wave) { const a = D.STAGE[mode], s = a[Math.min(a.length - 1, Math.floor((wave - 1) / 10))]; return s[(wave - 1) % s.length]; };
+/* the world map: one place for every ten waves, and its name */
+D.PLACE = {
+  classic: ['Green Valley', 'Autumn Woods', 'Snow Pass', 'Blossom Hill', 'Fallen Village', 'The Burning Deep', 'The Otherside'],
+  rising: ['The Otherside', 'Ghost Marsh', 'The Burning Deep']
+};
+D.placeOf = (mode, wave) => { const a = D.PLACE[mode]; return a[Math.min(a.length - 1, Math.floor((wave - 1) / 10))]; };
 
 /* ---------- leadership ---------- */
 /* cap: most points held at each level. cost: points the next level takes. rate: points a second.
@@ -312,6 +323,10 @@ D.LEAD = { cap: [50, 80, 105, 130], cost: [25, 50, 75], rate: [1, 2, 2.5, 3] };
 D.waitOf = def => def.wait || Math.max(1, def.lead * 0.25);
 
 /* ---------- pay ---------- */
+/* A wave is worth PAY times D.waveCoins. SHARE: [wave, how much of that is the reward for winning]; the rest is dropped by the enemies. In between it grows evenly */
+D.PAY = 1.32; D.SHARE = [[1, 1 / 3], [5, 0.6], [15, 0.75], [99, 0.75]]; D.BONUSSHARE = 0.6;
+/* balls and gems for a win, next to what is found */
+D.WINBALLS = w => 16 + Math.floor(w / 5); D.WINGEMS = w => w < 3 ? 0 : 1;
 D.waveCoins = function (mode, w, lv) {
   const base = mode === 'rising' ? 260 + 156 * w + 9 * w * w : 220 + 73 * w + 2.15 * w * w;
   return base * (1 + 0.12 * ((lv || 1) - 1));

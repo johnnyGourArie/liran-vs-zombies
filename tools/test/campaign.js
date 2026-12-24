@@ -43,15 +43,16 @@ function campaign(seed) {
   for (let w = 1; w < from; w++) { s.coins += D.waveCoins(mode, w, 1) * 1.15; s.gems += 2 + w * 0.02 + (D.MILESTONE[mode][w] || 0); d.wave = w + 1; shop(w); }
 
   for (let w = from; w <= to; w++) {
-    d.wave = w; let n = 0, won = false, last = 0; const lost = [];
+    d.wave = w; let n = 0, won = false, last = 0, crowd = 0; const lost = [];
     while (!won && n < 12) {
-      n++; const b = new L.Battle(L.battleCfg(mode, w, team(w), { seed: seed * 100000 + w * 100 + n })); let i = 0;
-      while (b.state !== 'over' && b.state !== 'down' && b.time < 1500 && i++ < 60000) { P.step(L, b, i, rnd, opt); b.step(1 / 30); b.ev.length = 0; }
+      n++; const b = new L.Battle(L.battleCfg(mode, w, team(w), { seed: seed * 100000 + w * 100 + n })); let i = 0, own = 0;
+      while (b.state !== 'over' && b.state !== 'down' && b.time < 1500 && i++ < 60000) { P.step(L, b, i, rnd, opt); b.step(1 / 30); b.ev.length = 0; for (const u of b.units) if (u.alive && !u.team) own++; }
+      crowd = own / Math.max(1, i);
       won = b.state === 'over'; last = b.time; time += b.time; if (!won) lost.push((b.why || 'time') + ' at ' + Math.round(b.killed / b.total * 100) + '%');
       const c0 = s.coins, g0 = s.gems, k0 = s.balls; L.settle(b); earned.coins += s.coins - c0; earned.gems += s.gems - g0; earned.balls += s.balls - k0; shop(d.wave);
     }
     waves++; tries += n; if (n === 1) first++; if (!won) { stuck++; d.wave = w + 1; }
-    list.push(`  wave ${w}: ${n === 1 ? 'first try' : n + ' tries'}, ${Math.round(last)} s, Liran ${d.up.hero}, sword ${d.up.sword}, bow ${d.up.bow}, gate ${d.up.gate}, ${Math.round(s.coins)} coins, ${s.gems} gems${lost.length ? '  (' + lost.join(', ') + ')' : ''}`);
+    list.push(`  wave ${w}: ${n === 1 ? 'first try' : n + ' tries'}, ${Math.round(last)} s, ${Math.round(crowd)} friends on the field, Liran ${d.up.hero}, sword ${d.up.sword}, bow ${d.up.bow}, gate ${d.up.gate}, ${Math.round(s.coins)} coins, ${s.gems} gems${lost.length ? '  (' + lost.join(', ') + ')' : ''}`);
   }
   return { first: first / waves * 100, tries: tries / waves, hours: time / 3600, stuck, earned, list };
 }

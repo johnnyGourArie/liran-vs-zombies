@@ -42,21 +42,25 @@ const along = (a, w) => { let i = 0; while (i < a.length - 2 && w > a[i + 1][0])
 /* How hard it is.
    hard: everything at once, 1.2 is a fifth harder. wave: how strong monsters are in each wave compared with their entry in the list (found by letting a pretend player of middling skill play every wave many times), sting: how much of that goes into their blows. boss: the same for the bosses' health, fang: and for the blows of a boss that would be too tame, court: how much weaker the others are in a boss wave.
    hero: extra weight of their big attacks on him, ally and gate: how much of those the others take, wall: how much of a normal blow the gate takes, busy: every so many waves one more of them may be up to something at the same time, cd: seconds between two such attacks,
-   crawl: how often what is left of them crawls on, most: how many may be on the field, elite: how often one is special, cap: how tough a captain is, rest: seconds of peace after a big attack, mend: how much of the gate is repaired then, blade: charges he gets back per second */
+   crawl: how often what is left of them crawls on, most: how many may be on the field, elite: how often one is special, cap: how tough a captain is, rest: seconds of peace after a big attack, mend: how much of the gate is repaired then, blade: charges he gets back per second, runner: how many of the light ones run past him */
 const TUNE = L.TUNE = {
-  hard: 1,
+  hard: { classic: 1, rising: 1.09 },
   wave: {
     classic: [1.29, 1.55, 2.3, 2.52, 2.02, 1.96, 1.82, 1.89, 1.13, 1.45, 1.71, 1.54, 1.69, 1.58, 2, 0.89, 1.12, 1, 1.01, 1, 0.9, 1.02, 0.94, 1, 1.16, 0.87, 1, 1.15, 1.23, 1.58, 1.53, 2.2, 1.62, 1.27, 2.02, 2.34, 1.62, 1.65, 1.63, 1.97, 1.36, 1.52, 2.08, 1.48, 2.07, 1.64, 1.96, 1.86, 2.16, 2.07, 2.26, 3.24, 2.26, 3.25, 2.84, 3.26, 2.8, 2.06, 1.72, 2.12, 2.11, 3.13, 2.16, 1.47, 1.95, 2.15, 2.71, 1.88, 1.91, 2.1],
     rising: [1.27, 1.58, 2.4, 2.38, 2.12, 2.55, 1.77, 1.07, 1.3, 1.2, 1.33, 1.11, 0.99, 0.73, 1.46, 1.06, 0.91, 1.22, 1.33, 1.46, 1.27, 1.46, 1.26, 1.02, 1.15, 1.14, 1.56, 1.72, 1.44, 1.94]
   },
   sting: 0.8,
   boss: { classic: { 10: 0.57, 20: 3.6, 30: 2.69, 40: 3.6, 50: 1.25, 60: 3.46, 63: 0.68, 65: 0.5, 70: 0.57 }, rising: { 10: 1.7, 20: 2.4, 30: 0.62 } }, fang: { classic: { 40: 2.4 }, rising: {} }, court: 0.85,
-  hero: 1.3, ally: 0.2, gate: 0.15, wall: 0.5, busy: 18, cd: 1.2, crawl: 1, most: 26, elite: 1.5, cap: 3.2, rest: 4.5, mend: 0.1, blade: 0.13
+  hero: 1.3, ally: 0.2, gate: 0.15, wall: 0.5, busy: 18, cd: 1.2, crawl: 1, most: 26, elite: 1.5, cap: 3.2, rest: 4.5, mend: 0.1, blade: 0.13, runner: 0.25
 };
-L.tough = (mode, w, ease) => { const k = (TUNE.wave[mode][w - 1] || 1) * TUNE.hard * (w > 10 && (D.BOSS[mode] || {})[w] ? TUNE.court : 1) * (1 - (ease || 0)); return { hp: k, dmg: 1 + (k - 1) * TUNE.sting }; };
+L.tough = (mode, w, ease) => { const k = (TUNE.wave[mode][w - 1] || 1) * TUNE.hard[mode] * (w > 10 && (D.BOSS[mode] || {})[w] ? TUNE.court : 1) * (1 - (ease || 0)); return { hp: k, dmg: 1 + (k - 1) * TUNE.sting }; };
 /* whoever loses the same wave again and again gets a little help: from the third time on its monsters are a bit weaker each time, by a quarter at most */
 L.mercy = (side, w) => side.lost && side.lost.w === w ? L.clamp((side.lost.n - 2) * 0.05, 0, 0.25) : 0;
 const SUPPORT = { heal: 1, buff: 1, smith: 1, gunsmith: 1, necro: 1 };
+/* some of the light ones do not stop for the hero: they run past him to the gate, unless he hits them */
+const light = u => u.d.pts <= 4 && !u.d.k && !u.fly && !u.heavy && !u.stiff && !u.big && !u.d.horse && !u.elite, passes = (b, u) => u.runner && !(u.mad > b.time);
+/* healers mend whoever needs it most, and every so many seconds everyone within r at once */
+const HEALRING = L.HEALRING = { every: 11, r: 150 };
 
 /* ---------- what a wave is made of ---------- */
 /* how much may come in one wave, in the points of data.js. The middle waves hold dear monsters, so there are a few less of them */
@@ -69,7 +73,12 @@ const ATTACKS = [
   [[0.5], [0.4], [0.6]], [[1 / 3, 2 / 3], [0.5], [0.28, 0.6], [0.4, 0.7]], [[0.25, 0.55], [1 / 3, 2 / 3], [0.22, 0.45, 0.7], [0.4, 0.68]],
   [[0.25, 0.5, 0.75], [1 / 3, 2 / 3], [0.2, 0.45, 0.7], [0.3, 0.5, 0.72]], [[0.2, 0.4, 0.6, 0.78], [0.25, 0.5, 0.75], [0.18, 0.36, 0.56, 0.76], [1 / 3, 0.55, 0.76]]
 ];
-L.attacksOf = function (mode, w) { const q = mode === 'rising' ? w * 2 + 2 : w, t = ATTACKS[q < 5 ? 0 : q < 12 ? 1 : q < 28 ? 2 : q < 48 ? 3 : 4], a = t[(w - 1) % t.length]; return (D.BOSS[mode][w] ? a.filter(f => f < 0.7) : a).slice(); };
+/* From wave 40 on the bosses do not wait for the end. This is where in the wave each of them walks in; everybody else, big attacks too, keeps coming around him, and a last stand ends the wave */
+const EARLY = L.EARLY = { classic: { 40: [0.12], 50: [0.1], 60: [0.3], 63: [0.2], 65: [0.4], 70: [0.25, 0.5] }, rising: {} };
+L.attacksOf = function (mode, w) {
+  const q = mode === 'rising' ? w * 2 + 2 : w, t = ATTACKS[q < 5 ? 0 : q < 12 ? 1 : q < 28 ? 2 : q < 48 ? 3 : 4], a = t[(w - 1) % t.length], early = EARLY[mode][w]; if (!early) return (D.BOSS[mode][w] ? a.filter(f => f < 0.7) : a).slice();
+  /* a big attack keeps its distance from the moment a boss comes in */ const out = []; for (let f of a) { for (const e of early) if (Math.abs(f - e) < 0.1) f = f >= e || e <= 0.25 ? e + 0.11 : e - 0.11; if (f < 0.84 && !early.some(e => Math.abs(e - f) < 0.1) && !out.some(o => Math.abs(o - f) < 0.1)) out.push(f); } return out;
+};
 /* What a big attack is made of. need: only in waves that hold such monsters, like: how much each kind is wanted, gap: seconds between two of them, run: how much faster than usual they come */
 const KIND = L.KIND = {
   horde: { a: 'a horde', b: 'breaks loose!', z: ['a mob', 'storms in!'], like: e => e.pts <= 2.4 ? 5 : e.pts < 8 ? 0.6 : 0.1, gap: 0.3, run: 1.5 },
@@ -82,22 +91,18 @@ const KIND = L.KIND = {
 };
 const FOOT = { classic: [['shA', 'shS'], ['shS', 'shH']], rising: [['hKn', 'hSw'], ['hSw', 'hNi']] };
 const lead = id => { const e = D.EN[id]; return !SUPPORT[e.k] && e.k !== 'bomb' && e.k !== 'rush' && !e.fly && !e.big && e.pts < 26; };
+/* who comes in a wave. Later on some of them send their big sisters */
+L.foesOf = (mode, w) => D.WAVES[mode][w - 1].map(id => mode !== 'classic' ? id : id === 'bat' && w >= 25 ? 'batE' : id === 'drum' && w > 50 ? 'drumE' : id === 'pipe' && w > 50 ? 'pipeE' : id);
 /* A wave: quiet stretches in which they come in small groups, big attacks led by a captain, and at the end a boss or a last stand.
    Each entry: t (seconds), id, atk (which big attack it belongs to), cap (it is the captain), boss. out.marks: where the big attacks begin */
+const TRIO = 0.42; /* seconds between the riders of one group */
 L.buildWave = function (mode, w, lv, rnd) {
-  const ids = D.WAVES[mode][w - 1].map(id => {
-    if (mode === 'classic') {
-      if (id === 'bat' && w >= 25) return 'batE';
-      if (id === 'drum' && w > 50) return 'drumE';
-      if (id === 'pipe' && w > 50) return 'pipeE';
-    }
-    return id;
-  });
-  const boss = (D.BOSS[mode][w] || []).slice(), E = id => D.EN[id], total = L.waveBudget(mode, w), out = [], marks = out.marks = [];
+  const ids = L.foesOf(mode, w);
+  const boss = (D.BOSS[mode][w] || []).slice(), early = EARLY[mode][w], E = id => D.EN[id], total = L.waveBudget(mode, w), out = [], marks = out.marks = [];
   const norm = ids.filter(id => !E(id).boss && !(boss.includes(id) && E(id).pts > 20 && w <= 40)), core = norm.filter(id => !SUPPORT[E(id).k]), help = norm.filter(id => SUPPORT[E(id).k]);
   /* picks monsters until the budget is spent, cheap ones more often than dear ones */
   const draw = (budget, like, most) => { const a = []; let left = budget; const W0 = core.map(id => Math.pow(E(id).pts, -0.62) * like(E(id))), sum = W0.reduce((p, q) => p + q, 0); if (!sum) return a; for (let n = 0; n < 240 && left > 0 && a.length < most; n++) { let r = rnd() * sum, i = 0; while (i < core.length - 1 && r > W0[i]) r -= W0[i++]; const p = E(core[i]).pts; if (p > left * 1.5 && (a.length || n < 60)) continue; a.push(core[i]); left -= p; } return a; };
-  const plan = L.attacksOf(mode, w), N = plan.length, last = boss.length ? 0.12 : 0.16, each = Math.min(0.28, 0.5 / N), most = Math.round(L.clamp(10 + w * 0.4, 10, 24));
+  const plan = L.attacksOf(mode, w), N = plan.length, last = boss.length && !early ? 0.12 : 0.16, each = Math.min(0.28, 0.5 / N), most = Math.round(L.clamp(10 + w * 0.4, 10, 24));
   /* the quiet part: at least one of everything this wave is known for */
   const calm = core.slice(), used = calm.reduce((s, id) => s + E(id).pts, 0); calm.push(...draw(Math.max(total * 0.12, total * (1 - last - each * N) - boss.reduce((s, b) => s + E(b).pts * 0.3, 0) - used), () => 1, 90)); for (const id of help) for (let i = 0; i < 1 + Math.floor(w / 16); i++) calm.push(id);
   const small = core.filter(id => E(id).pts <= 2.4 && E(id).k !== 'bomb'), few = small.length ? small : core.slice().sort((a, b) => E(a).pts - E(b).pts).slice(0, 2);
@@ -110,13 +115,16 @@ L.buildWave = function (mode, w, lv, rnd) {
   { const need = Math.round((wings.reduce((s, a) => s + a.length + 1, 0) + end.length) * L.clamp(1.15 + w * 0.05, 1.2, 1.55)); while (calm.length < need) calm.push(few[Math.floor(rnd() * few.length)]); }
   /* light ones lead, heavy ones build up through the wave */
   const flow = calm.map(id => { const p = E(id).pts, late = Math.min(0.42, p / 60); return { id, k: late + rnd() * (1 - late * 0.75) }; }).sort((a, b) => a.k - b.k).map(q => q.id);
-  const all = flow.length + wings.reduce((s, a) => s + a.length + 1, 0) + end.length + (boss.length || 1), size = Math.round(L.clamp(3 + w / 16, 3, 6)), rest = L.clamp(8.6 - w * 0.035, 6.6, 8.6); let t = 1.5;
+  /* riders keep together: three in a row, partly hiding each other */ const horse = id => E(id).horse && E(id).pts < 20; { const at = flow.map((id, i) => horse(id) ? i : -1).filter(i => i >= 0); while (at.length > 2) { const p = at.splice(-3), id = flow[p[1]]; flow.splice(p[2], 1); flow.splice(p[0], 1); flow[p[1] - 1] = [flow[p[1] - 1], id, id]; } } let left = flow.length; for (const q of flow) if (q.pop) left += 2;
+  const all = left + wings.reduce((s, a) => s + a.length + 1, 0) + end.length + (early ? boss.length + 1 : boss.length || 1), size = Math.round(L.clamp(3 + w / 16, 3, 6)), rest = L.clamp(8.6 - w * 0.035, 6.6, 8.6); let t = 1.5;
   const rank = id => { const e = E(id); return SUPPORT[e.k] ? 4 : e.k === 'shoot' ? 3 : e.r > 120 ? 2 : e.shield || e.heavy ? 0 : 1; };
-  const quiet = n => { const a = flow.splice(0, Math.max(0, n)); for (let i = 0; i < a.length; i += size) { let u = t; a.slice(i, i + size).sort((p, q) => rank(p) - rank(q)).forEach(id => { out.push({ t: u, id }); u += 0.45 + rnd() * 0.75; }); t += rest * (0.8 + rnd() * 0.4); } };
-  const storm = (k, list, cap, q) => { const K = KIND[k] || KIND.horde, n = marks.length; marks.push(Object.assign({ at: out.length, n: list.length + (cap ? 1 : 0), k, f: out.length / all }, q)); t += 2; const mid = Math.min(list.length, 2 + Math.floor(rnd() * 2)); list.sort((a, b) => rank(a) - rank(b)); for (let i = 0; i <= list.length; i++) { if (cap && i === mid) { out.push({ t, id: cap, atk: n, cap: 1 }); t += K.gap * 1.5; } if (i < list.length) { out.push({ t, id: list[i], atk: n }); t += K.gap * (0.6 + rnd() * 0.8); } } t += 3; };
-  plan.forEach((f, i) => { quiet(Math.max(i ? 2 : 3, Math.min(flow.length - (N - i) * 2, Math.round(f * all) - out.length))); storm(kinds[i], wings[i], head()); });
-  quiet(flow.length);
-  if (boss.length) { marks.push({ at: out.length, n: boss.length + end.length, k: 'boss', f: out.length / all }); const n = marks.length - 1; t += 2; boss.forEach((id, i) => { out.push({ t, id, boss: 1, first: i === 0, atk: n }); t += 2.2; }); end.forEach(id => { t += 1.6 + rnd() * 2.4; out.push({ t, id, atk: n }); }); }
+  const quiet = n => { const a = []; while (n > 0 && flow.length) { const q = flow.shift(), k = q.pop ? 3 : 1; a.push(q); n -= k; left -= k; } const one = q => q.pop ? q[0] : q; for (let i = 0; i < a.length; i += size) { let u = t; a.slice(i, i + size).sort((p, q) => rank(one(p)) - rank(one(q))).forEach(q => { if (q.pop) for (let j = 0; j < 3; j++) out.push({ t: u + j * TRIO, id: q[j] }); else out.push({ t: u, id: q }); u += 0.45 + rnd() * 0.75 + (q.pop ? 2 * TRIO : 0); }); t = Math.max(u - 0.4, t + rest * (0.8 + rnd() * 0.4)); } };
+  const storm = (k, list, cap, q) => { const K = KIND[k] || KIND.horde, n = marks.length; marks.push(Object.assign({ at: out.length, n: list.length + (cap ? 1 : 0), k, f: out.length / all }, q)); t += 2; const mid = Math.min(list.length, 2 + Math.floor(rnd() * 2)); let row = 0, owed = 0; list.sort((a, b) => rank(a) - rank(b)); for (let i = 0; i <= list.length; i++) { if (cap && i === mid) { out.push({ t, id: cap, atk: n, cap: 1 }); t += K.gap * 1.5; } if (i < list.length) { out.push({ t, id: list[i], atk: n }); const g = K.gap * (0.6 + rnd() * 0.8); if (horse(list[i])) { row++; if (row % 3 && i + 1 < list.length && horse(list[i + 1])) { t += TRIO; owed += g - TRIO; continue; } } t += g + owed; owed = 0; } } t += 3; };
+  const enter = i => { marks.push({ at: out.length, n: 1, k: 'boss', f: out.length / all, early: 1 }); t += 1.5; out.push({ t, id: boss[i], boss: 1, first: i === 0, atk: marks.length - 1 }); t += 2.5; };
+  /* i below zero: a boss walks in */ const steps = plan.map((f, i) => [f, i]).concat((early || []).map((f, i) => [f, -1 - i])).sort((a, b) => a[0] - b[0]);
+  steps.forEach(([f, i], n) => { quiet(Math.max(n ? 2 : 3, Math.min(left - (steps.length - n) * 2, Math.round(f * all) - out.length))); if (i < 0) enter(-1 - i); else storm(kinds[i], wings[i], head()); });
+  quiet(left);
+  if (boss.length && !early) { marks.push({ at: out.length, n: boss.length + end.length, k: 'boss', f: out.length / all }); const n = marks.length - 1; t += 2; boss.forEach((id, i) => { out.push({ t, id, boss: 1, first: i === 0, atk: n }); t += 2.2; }); end.forEach(id => { t += 1.6 + rnd() * 2.4; out.push({ t, id, atk: n }); }); }
   else storm('last', end, head(), { last: 1 });
   return out;
 };
@@ -144,19 +152,20 @@ class Battle {
     this.cons = Object.assign({ rice: 0, feast: 0, cup: 0, pot: 0 }, cfg.cons);
     this.used = { rice: 0, feast: 0, cup: 0, pot: 0, revives: 0 };
     this.got = { coins: 0, gems: 0, balls: 0, presents: [] };
-    this.stat = { swordK: 0, cutK: 0, lan: 0, oni: 0, spider: 0, shogun: 0, called: 0, calledIds: {}, heroHits: 0, parry: 0, moves: 0, finish: 0, armedF: 0, armedA: 0, killed: 0, raids: 0, caps: 0, sweet: 0, soon: 0 };
+    this.stat = { swordK: 0, cutK: 0, lan: 0, oni: 0, spider: 0, shogun: 0, called: 0, calledIds: {}, heroHits: 0, parry: 0, moves: 0, finish: 0, armedF: 0, armedA: 0, killed: 0, raids: 0, caps: 0, sweet: 0, soon: 0, behind: 0, flyK: 0 };
     this.script = cfg.script || L.buildWave(this.mode, this.wave, this.lv, this.rnd);
     this.next = 0; this.total = this.script.length; this.killed = 0; this.marks = (this.script.marks || []).map(q => Object.assign({ call: 0, go: 0, done: 0, wait: 0, t: 0 }, q)); this.raid = null; this.storm = 0; this.rest = 0;
     this.totalPts = this.script.reduce((s, e) => s + D.EN[e.id].pts, 0) || 1;
-    this.purse = D.waveCoins(this.mode, this.wave, this.lv) * (cfg.bonus ? 0.5 : 1);
+    /* prize: what winning pays. loot(): the rest of what the wave is worth */
+    this.purse = D.waveCoins(this.mode, this.wave, this.lv) * (cfg.bonus ? 0.5 : 1); this.share = cfg.bonus ? D.BONUSSHARE : along(D.SHARE, this.wave); this.prize = this.purse * D.PAY * this.share;
     this.drowseT = 0; this.deathlessT = 0; this.archT = [0.6, 1.2]; this.bellT = 5; this.legionT = 14; this.skyT = 20;
     const wv = this.wave - 1, rl = this.lv - 1, tg = L.tough(this.mode, this.wave, cfg.ease); this.stopT = 0;
     this.eHp = (this.mode === 'rising' ? 1 + 0.017 * wv : 1 + 0.004 * wv) * (1 + 0.13 * rl) * (cfg.bonus ? 1 : tg.hp);
     this.eDmg = (this.mode === 'rising' ? 1 + 0.015 * wv : 1) * (1 + 0.09 * rl) * (this.fxc.peace ? 0.5 : 1) * (cfg.bonus ? 1 : tg.dmg);
-    if (this.fxc.giant) this.addGiant(this.fxc.giant);
+    if (this.fxc.giant) this.addGiant(this.fxc.giant); (cfg.own || []).forEach((id, i) => this.addAlly(id, (cfg.allies.find(a => a.id === id) || { lv: 4 }).lv, 620 + i * 90));
     if (this.fxc.horde) for (let i = 0; i < 9; i++) { const u = this.addAlly(i % 3 === 0 ? 'ghost' : 'zed', this.sideLv('zed', 4)); u.x = 520 + i * 34; }
     if (this.fxc.peace) for (let i = 0; i < 5; i++) this.addChicken(480 + i * 70);
-    this.say(this.mode === 'rising' ? 'the living' : 'here they', this.mode === 'rising' ? 'attack!' : 'come!', cfg.bonus ? 'BONUS WAVE' : 'WAVE ' + this.wave + (this.lv > 1 ? '–' + this.lv : ''));
+    this.say(this.mode === 'rising' ? 'the living' : 'here they', this.mode === 'rising' ? 'attack!' : 'come!', cfg.bonus ? cfg.title || 'BONUS WAVE' : 'WAVE ' + this.wave + (this.lv > 1 ? '–' + this.lv : ''));
   }
   sideLv(id, least) { const a = this.cfg.levels && this.cfg.levels[id]; return Math.max(least, a || 1); }
   say(a, b, c, boss, kind) { this.ev.push({ t: 'say', a, b, c, boss, kind }); }
@@ -230,19 +239,20 @@ class Battle {
   win() { this.state = 'won'; this.wonT = 6.5; this.shots.length = 0; this.e('won'); }
   /* Brings them on. A big attack waits until the field is nearly clear, blows its horn, and a moment later they all come at once */
   spawn(dt) {
+    /* once a boss who came early is in, the wave goes on around him */ { const r = this.raid; if (r && r.early && r.go && this.next >= r.at + r.n) this.raid = null; }
     const sc = this.script, z = this.mode === 'rising'; let foes = 0, mine = 0, cap = false; for (const u of this.units) if (u.team === 1 && u.alive) { foes++; if (this.raid && u.atk === this.raid.i) { mine++; if (u.cap) cap = true; } }
     this.storm += ((this.raid ? 1 : 0) - this.storm) * Math.min(1, dt * 1.6);
     { const r = this.raid; if (r && r.go && r.k !== 'boss' && this.next >= r.at + r.n && !cap && this.time - (this.capT || -9) > 1.1 && mine <= Math.floor(r.n * 0.12) && !r.last) { r.done = 1; this.raid = null; this.rest = TUNE.rest; const h = this.hero, g = this.gate; if (h.hp > 0) h.hp = Math.min(h.mhp, h.hp + h.mhp * 0.12); g.hp = Math.min(g.mhp, g.hp + g.mhp * TUNE.mend); this.lead.pts = Math.min(D.LEAD.cap[this.lead.lv - 1], this.lead.pts + 10); this.stat.raids++; this.e('raidover', { i: r.i, x: h.x }); this.say('attack', 'broken!', '', false, 'good'); for (let i = 0; i < 4; i++) this.drop('ball', { x: h.x + 60 + i * 26, y: 60 }, 1); } }
     if (this.rest > 0) { this.rest -= dt; return; } const nx = sc[this.next];
     /* nobody new comes while a big attack is still being fought, unless it drags on */ { const r = this.raid; if (r && r.go && !r.last && r.k !== 'boss' && this.next >= r.at + r.n && (r.held = (r.held || 0) + dt) < 22) return; }
     if (nx && nx.atk !== undefined && !this.marks[nx.atk].go) {
-      const m = this.marks[nx.atk]; if (!m.call) { m.wait += dt; if (foes > 2 + this.wave / 20 && m.wait < 13) return; m.call = 1; if (this.raid) this.raid.done = 1; m.i = nx.atk; m.t = m.k === 'boss' ? 2.6 : 3; this.raid = m; const K = KIND[m.k]; if (m.k === 'boss') this.say('big trouble', 'ahead!', '', true); else if (m.last) this.say('last stand', 'hold the gate!', '', false, 'raid'); else this.say(z ? K.z[0] : K.a, z ? K.z[1] : K.b, '', false, 'raid'); this.e('horn', { k: m.k, x: W.spawn }); return; }
+      const m = this.marks[nx.atk]; if (!m.call) { m.wait += dt; if (foes > 2 + this.wave / 20 && m.wait < (m.early ? 2 : 13)) return; m.call = 1; if (this.raid) this.raid.done = 1; m.i = nx.atk; m.t = m.k === 'boss' ? 2.6 : 3; this.raid = m; const K = KIND[m.k]; if (m.k === 'boss') this.say('big trouble', 'ahead!', '', true); else if (m.last) this.say('last stand', 'hold the gate!', '', false, 'raid'); else this.say(z ? K.z[0] : K.a, z ? K.z[1] : K.b, '', false, 'raid'); this.e('horn', { k: m.k, x: W.spawn }); return; }
       if ((m.t -= dt) > 0) return; m.go = 1; this.clock = nx.t; this.e('charge', { k: m.k });
     }
     if (foes >= TUNE.most) return; this.clock = (this.clock || 0) + dt;
     if (!foes && nx && nx.t - this.clock > 1.2 && this.clock > 2) this.clock = nx.t - 1.2;
     while (this.next < sc.length && sc[this.next].t <= this.clock) {
-      const s = sc[this.next]; if (s.atk !== undefined && !this.marks[s.atk].go) break; this.next++; const u = this.addEnemy(s.id, 0, s.boss); this.lastIn = this.time;      /* once nobody new arrives, enemy healing slowly fades, so every battle ends */
+      const s = sc[this.next]; if (s.atk !== undefined && !this.marks[s.atk].go) break; this.next++; const u = this.addEnemy(s.id, 0, s.boss); if (!s.cap && !s.boss && this.wave > 2 && !this.cfg.bonus && light(u) && this.rnd() < TUNE.runner) { u.runner = 1; u.sp *= 1.2; } this.lastIn = this.time;      /* once nobody new arrives, enemy healing slowly fades, so every battle ends */
       if (s.atk === undefined) continue; const m = this.marks[s.atk], K = KIND[m.k] || KIND.horde; u.atk = s.atk; if (!s.boss && m.k !== 'boss') u.sp *= K.run; if (s.cap) this.crown(u, m);
       if (K.under && !s.cap && !u.fly) { const h = this.hero, side = this.rnd() < 0.5 ? -1 : 1; u.x = L.clamp(h.x + side * (170 + this.rnd() * 420), W.front + 300, W.heroMax); u.rise = 0.9; u.stun = 0.9; this.e(z ? 'vanish' : 'rise', { x: u.x, in: 1 }); }
     }
@@ -252,7 +262,7 @@ class Battle {
   points(dt) {
     const l = this.lead, cap = D.LEAD.cap[l.lv - 1];
     if (this.state !== 'fight') return;
-    if (l.pts < cap) l.pts = Math.min(cap, l.pts + D.LEAD.rate[l.lv - 1] * dt * (this.cfg.bonus ? 3 : 1));
+    if (l.pts < cap) l.pts = Math.min(cap, l.pts + D.LEAD.rate[l.lv - 1] * dt);
   }
   leadUp() {
     const l = this.lead; if (l.lv >= 4 || this.state !== 'fight') return false;
@@ -280,7 +290,7 @@ class Battle {
       this.bellT -= dt;
       if (this.bellT <= 0) {
         const near = this.units.filter(u => u.team === 1 && u.alive && u.x < W.gate + 780);
-        if (near.length) { this.bellT = 8; this.e('bell', { x: W.gate }); near.forEach(u => this.hurt(u, C.bell, { by: 'bell' })); }
+        if (near.length) { this.bellT = 8; this.e('bell', { x: W.bell }); near.forEach(u => this.hurt(u, C.bell, { by: 'bell' })); }
         else this.bellT = 0.4;
       }
     }
@@ -480,7 +490,7 @@ class Battle {
       const s = (fav && t.fly && !t.low) ? f - 900 : f < 0 ? -f * 0.5 : f;
       if (s < bd) { bd = s; best = t; }
     }
-    if (u.team === 1) { const h = this.hero; if (h.hp > 0 && !h.ghost) { const f = (h.x - u.x) * d; if (f >= -back && f < bd || f < 0 && -f < Math.min(reach, 135) && (u.mad > this.time || !best)) { best = h; } } }
+    if (u.team === 1 && !passes(this, u)) { const h = this.hero; if (h.hp > 0 && !h.ghost) { const f = (h.x - u.x) * d; if (f >= -back && f < bd || f < 0 && -f < Math.min(reach, 135) && (u.mad > this.time || !best)) { best = h; } } }
     return best;
   }
   fight(u, dt) {
@@ -500,7 +510,9 @@ class Battle {
     u.wind = Math.min(u.wind, u.cd * 0.6);
     u.atkD = u.multi > 1 ? 1.15 : u.wind + (big ? 0.42 : 0.28);
     u.cdT = u.ranged ? u.cd * 1.7 : u.cd;
-    if (big && u.team === 1) this.e('wind', { x: u.x });
+    /* the big ones lift what they carry for a whole second, and leave it on the ground for half of one. Whoever stands behind them by then is safe */
+    if (u.team === 1 && u.big && !shooter && u.multi < 2 && u.cd >= 1.9) { u.wind = 1; u.atkD = 2; u.slowly = 1; }
+    if (big && u.team === 1) this.e('wind', { x: u.x, uid: u.uid, long: u.slowly });
   }
   walk(u, dt) {
     if (u.root > 0) { u.anim = 'idle'; return; }
@@ -539,7 +551,7 @@ class Battle {
   }
   hitHero(u, dmg, reach, back, d) {
     const h = this.hero; if (h.ghost || h.hp <= 0) return false;
-    const f = (h.x - u.x) * d; if (f < -back || f > reach) return false; if (h.sky > 55 && !u.big && !u.boss && !u.fly && !u.ranged) return false;      /* he is over their heads */
+    const f = (h.x - u.x) * d; if (u.slowly && f < -back && f > -reach) { this.stat.behind++; this.e('whiff', { x: h.x, uid: u.uid }); } if (f < -back || f > reach) return false; if (h.sky > 55 && !u.big && !u.boss && !u.fly && !u.ranged) return false;      /* he is over their heads */
     this.hurtHero(dmg, u, { melee: 1 }); return true;
   }
   stepBomb(u, dt) {
@@ -582,7 +594,8 @@ class Battle {
         if (h.hp > 0 && Math.abs(h.x - u.x) < u.r && h.hp / h.mhp < bs - 0.05) { bs = h.hp / h.mhp; best = h; }
         if (!best && g.hp < g.mhp && Math.abs(u.x - g.x) < u.r + 140) best = g;
       }
-      if (best) { const q = this.power(u) * (u.team === 1 ? L.clamp(1.7 - (this.time - this.lastIn) / 90, 0.1, 1) : 1); best.hp = Math.min(best.mhp, best.hp + q); u.cdT = u.cd; u.at = 0; u.anim = 'cast'; this.e('heal', { x: best.x, y: (best.y || 0) + 60, bad: u.team === 1, from: u.x }); } else u.cdT = 0.3;
+      if (best) { const q = this.power(u) * (u.team === 1 ? L.clamp(1.7 - (this.time - this.lastIn) / 90, 0.1, 1) : 1); const mend = o => { o.hp = Math.min(o.mhp, o.hp + q); this.e('heal', { x: o.x, y: (o.y || 0) + 60, bad: u.team === 1, from: u.x }); }; mend(best); u.cdT = u.cd; u.at = 0; u.anim = 'cast';
+        /* every so often he does it for everyone around him at once */ if (this.time - (u.ringT || -99) > HEALRING.every && best !== this.gate) { u.ringT = this.time; for (const o of this.units) if (o !== best && o.team === u.team && o.alive && o.hp < o.mhp && Math.abs(o.x - u.x) < HEALRING.r) mend(o); const h = this.hero; if (u.team === 0 && h !== best && h.hp > 0 && h.hp < h.mhp && Math.abs(h.x - u.x) < HEALRING.r) mend(h); this.e('healring', { x: u.x, r: HEALRING.r, id: u.id, bad: u.team === 1 }); } } else u.cdT = 0.3;
     } else if (u.k === 'buff') {
       u.cdT = 0.5; if (u.at > 1.1) { u.at = 0; } u.anim = 'cast';
       for (const o of this.units) if (o.team === u.team && o.alive && o !== u && Math.abs(o.x - u.x) < u.r) { o.boost = Math.max(o.boostT > this.time ? o.boost : 0, u.buff); o.boostT = this.time + 0.9; }
@@ -609,7 +622,7 @@ class Battle {
   /* picks one of its attacks if someone is at the right distance. Only a few may be up to something at the same moment */
   plan(u) {
     u.actT = 0.35 + this.rnd() * 0.4; if (this.state !== 'fight' || u.x > W.len - 90 || u.root > 0) return false; let n = 0; for (const o of this.units) if (o.act && o.alive && o.act.d.k !== 'guard') n++; if (n > Math.floor(1.4 + this.wave / TUNE.busy)) return false;
-    if (u.x < W.front + 130 && Math.abs(this.hero.x - u.x) > 220) return false; const h = this.hero, list = ACT[u.id], say = []; let t = null, bd = 1e9; for (const o of this.units) if (o.team === 0 && o.alive && !o.fly) { const d = u.x - o.x; if (d > -60 && d < bd) { bd = d; t = o; } } const hd = Math.abs(u.x - h.x), hero = h.hp > 0 && !h.ghost && (h.x < u.x + 60 || hd < 200);
+    if (u.x < W.front + 130 && Math.abs(this.hero.x - u.x) > 220) return false; const h = this.hero, list = ACT[u.id], say = []; let t = null, bd = 1e9; for (const o of this.units) if (o.team === 0 && o.alive && !o.fly) { const d = u.x - o.x; if (d > -60 && d < bd) { bd = d; t = o; } } const hd = Math.abs(u.x - h.x), hero = h.hp > 0 && !h.ghost && (h.x < u.x + 60 || hd < 200) && !passes(this, u);
     for (const d of list) { if ((u['cd_' + d.k] || 0) > this.time) continue; let q = null; if (hero && hd >= d.min && hd <= d.max && (!t || this.rnd() < 0.7 || hd < bd)) q = h; else if (t && bd >= d.min && bd <= d.max) q = t; if (q) say.push([d, q]); } if (!say.length || this.rnd() < 0.25) return false;
     const [d, q] = say[Math.floor(this.rnd() * say.length)]; u.act = { d, t: 0, p: 0, tgt: q, x: q.x, hit: {}, dir: q.x >= u.x ? 1 : -1 }; u.atkT = -1; u.at = 0; u.face = u.act.dir; u['cd_' + d.k] = this.time + d.cd * TUNE.cd * (1 + Math.max(0, 9 - this.wave) * 0.12) * (0.8 + this.rnd() * 0.5); if (d.k === 'aim' || d.k === 'rain') u.act.x = q.x; this.e('tell', { uid: u.uid, k: d.k, x: u.x, big: u.big }); return true;
   }
@@ -654,6 +667,7 @@ class Battle {
     if (!u.alive) return;
     if (u.shield && src.shot) { dmg *= 1 - u.shield; this.e('block', { x: u.x, y: 60 }); }
     if (u.elite === 'stone' && src.shot) dmg *= 0.55;
+    if (u.runner && (src.by === 'sword' || src.by === 'bow' || src.by === 'cut')) { u.runner = 0; u.mad = this.time + 3; }
     if (src.man) { u.mad = this.time + 3; if (!u.act && !src.smash && !(u.brk > 0) && !(u.h > 10) && !(u.frozen > 0) && (src.dirn || 1) * u.face < 0) { const g = (ACT[u.id] || []).find(d => d.k === 'guard'); if (g && (u.cd_guard || 0) < this.time && this.rnd() < 0.5) { u.cd_guard = this.time + g.cd; u.stun = 0; u.atkT = -1; u.act = { d: g, t: 0, p: 0, tgt: this.hero, x: u.x, hit: {}, dir: u.face }; } } }      /* those with a shield or a blade put it in the way */
     /* a raised guard stops everything from the front except the heavy blows */
     if (u.act && u.act.d.k === 'guard' && src.by !== 'burn') { const front = (src.dirn || 1) * u.face < 0; if (src.smash || src.by === 'cut' || src.by === 'thunder') { u.act = null; u.actT = 3; u.stun = 1.2; u.brk = 1.3; this.e('break', { x: u.x, uid: u.uid }); } else if (front) { dmg *= 0.12; src = Object.assign({}, src, { kb: Math.min(10, src.kb || 0), pop: 0, reel: 0 }); this.e('block', { x: u.x, y: 66, uid: u.uid }); if (src.man) { this.hero.kv = -this.hero.face * 170; } } }
@@ -705,13 +719,15 @@ class Battle {
   }
   kill(u, src) {
     u.alive = false; u.hp = 0; u.dieT = 0; u.anim = 'die';
-    this.e('die', { x: u.x, y: u.y + u.h, id: u.id, uid: u.uid, team: u.team, big: u.big, by: src.by, z: u.z, face: u.face, scale: u.scale, hard: !!(src.smash || src.by === 'revive' || src.by === 'thunder'), dirn: src.dirn || (u.team ? 1 : -1), kb: src.kb || 0, elite: u.elite }); u.act = null;
+    this.e('die', { x: u.x, y: u.y + u.h, id: u.id, uid: u.uid, team: u.team, big: u.big, by: src.by, z: u.z, face: u.face, scale: u.scale, hard: !!(src.smash || src.by === 'revive' || src.by === 'thunder'), dirn: src.dirn || (u.team ? 1 : -1), kb: src.kb || 0, elite: u.elite, lead: u.team ? 0 : u.d.lead || 0, free: u.minion || u.giant ? 1 : 0 }); u.act = null;
     if (u.team !== 1) return;
     if (u.cap) { this.stat.caps++; this.capT = this.time; this.e('capdown', { x: u.x, name: u.name }); for (const o of this.units) if (o.team === 1 && o.alive && !o.boss && Math.abs(o.x - u.x) < 720) { o.act = null; o.atkT = -1; o.actT = Math.max(o.actT, 2); if (!(o.h > 0)) { o.stun = Math.max(o.stun, 1.1); o.brk = Math.max(o.brk, 1.1); } o.dmg *= 0.8; } this.drop('present', u, this.wave > 30 && this.rnd() < 0.4 ? 'blue' : 'red'); this.drop('flag', u, 6); }
     if (u.elite === 'burst') this.fx.push({ k: 'mine', x: u.x, t: 0, wait: 0.55, r: 120, dmg: u.dmg * 1.3, uid: u.uid });
     /* not every zombie stays down: what is left of it crawls on, unless it was burnt or smashed */
     if (this.mode === 'classic' && CRAWL[u.id] && this.wave > 1 && !src.smash && !src.burn && src.by !== 'burn' && !u.elite && this.rnd() < CRAWL[u.id] * TUNE.crawl) { const c = this.addEnemy('crawl', u.x); c.hp = c.mhp = Math.max(8, u.mhp * 0.32); c.dmg = u.dmg * 0.7; c.z = u.z; c.stun = 0.85; c.rise = 0.85; c.extra = 1; c.kv = 0; }
-    const s = this.stat; s.killed++;
+    /* the stilts break, but not the man on them: he drops to the ground and goes on without them */
+    if (u.id === 'hTa') { const c = this.addEnemy('hSt', u.x); c.hp = c.mhp = Math.max(12, u.mhp * 0.55); c.dmg = u.dmg * 0.8; c.z = u.z; c.h = 84; c.vy = 60; c.extra = 1; c.elite = ''; c.scale = 1; }
+    const s = this.stat; s.killed++; if (u.fly) s.flyK++; if (u.boss && u.atk !== undefined && this.marks[u.atk] && this.marks[u.atk].early) this.marks[u.atk].done = 1;
     if (src.by === 'sword') s.swordK++;
     if (src.by === 'cut') s.cutK++;
     if (u.id === 'lan' || u.id === 'lanE') s.lan++;
@@ -730,22 +746,24 @@ class Battle {
   /* ---------- loot ---------- */
   loot(u) {
     const r = this.rnd, share = u.pts / this.totalPts, k = this.fxc.luck ? 2 : 1;
-    if (r() < 0.78) { const n = u.pts >= 20 ? 4 : u.pts >= 5 ? 2 : 1, v = this.purse * 1.12 * share / 0.78 * (0.7 + r() * 0.6) * k; for (let i = 0; i < n; i++) this.drop('coin', u, Math.max(1, Math.round(v / n))); }
+    if (r() < 0.78) { const n = u.pts >= 20 ? 4 : u.pts >= 5 ? 2 : 1, v = this.purse * D.PAY * (1 - this.share) * share / 0.78 * (0.7 + r() * 0.6) * k; for (let i = 0; i < n; i++) this.drop('coin', u, Math.max(1, Math.round(v / n))); }
     const roll = e => { const q = e * share * k; return Math.floor(q) + (r() < q % 1 ? 1 : 0); };
     const g = roll(1.6 + this.wave * 0.025); for (let i = 0; i < Math.min(g, 5); i++) this.drop('gem', u, 1);
     const b = roll(9 + this.wave * 0.2); for (let i = 0; i < Math.min(b, 6); i++) this.drop('ball', u, 1);
     if (r() < 0.075 * k) this.drop('flag', u, 3);
-    if (r() < 0.55 * share * k + (u.boss ? 0.5 : 0)) { const q = r() - (this.wave > 30 ? 0.05 : 0); this.drop('present', u, u.boss && q >= 0.1 ? (q > 0.6 ? 'gold' : 'blue') : q < 0.66 ? 'red' : q < 0.92 ? 'blue' : 'gold'); }
+    /* the last boss of a wave always leaves a big golden one */ if (u.boss) { if (!this.units.some(o => o !== u && o.boss && o.team === 1 && o.alive) && !this.script.some((q, i) => q.boss && i >= this.next)) this.drop('present', u, 'gold', 1); }
+    else if (r() < 0.55 * share * k) { const q = r() - (this.wave > 30 ? 0.05 : 0); this.drop('present', u, q < 0.66 ? 'red' : q < 0.92 ? 'blue' : 'gold'); }
   }
-  drop(type, u, v) {
+  drop(type, u, v, big) {
     const r = this.rnd;
-    this.drops.push({ type, v, x: L.clamp(u.x + (r() - 0.5) * 30, W.front, W.heroMax + 30), y: 50 + (u.y || 0) * 0.7, vx: (r() - 0.5) * 150, vy: 210 + r() * 130, z: (r() - 0.5) * 50, t: 0, life: 24, uid: UID++ });
+    this.drops.push({ type, v, x: L.clamp(u.x + (r() - 0.5) * 30, W.front, W.heroMax + 30), y: 50 + (u.y || 0) * 0.7, vx: (r() - 0.5) * 150, vy: 210 + r() * 130, z: (r() - 0.5) * 50, t: 0, life: big ? 60 : 24, uid: UID++, big });
   }
   stepDrops(dt) {
     const h = this.hero, mag = this.fxc.wealth;
     for (let i = this.drops.length - 1; i >= 0; i--) {
       const d = this.drops[i]; d.t += dt;
-      if (d.y > 0 || d.vy > 0) { d.vy -= 760 * dt; d.y += d.vy * dt; d.x += d.vx * dt; if (d.y <= 0) { d.y = 0; if (Math.abs(d.vy) > 120) { d.vy = -d.vy * 0.36; d.vx *= 0.5; } else { d.vy = 0; d.vx = 0; } } }
+      if (d.type === 'flag' && d.t > 0.42) { d.vy = 0; d.y += (112 - d.y) * Math.min(1, dt * 7); }
+      else if (d.y > 0 || d.vy > 0) { d.vy -= 760 * dt; d.y += d.vy * dt; d.x += d.vx * dt; if (d.y <= 0) { d.y = 0; if (Math.abs(d.vy) > 120) { d.vy = -d.vy * 0.36; d.vx *= 0.5; } else { d.vy = 0; d.vx = 0; } } }
       d.x = L.clamp(d.x, W.front - 20, W.heroMax + 30);
       if (mag && d.t > 0.5 && h.hp > 0) { const dx = h.x - d.x, s = 900 * dt; d.x += Math.abs(dx) < s ? dx : Math.sign(dx) * s; d.y = Math.max(d.y, 30); }
       if (d.t > 0.3 && h.hp > 0 && Math.abs(d.x - h.x) < 72) { this.take(d); this.drops.splice(i, 1); continue; }
@@ -784,7 +802,7 @@ class Battle {
       if (t.hero) { if (Math.abs(this.hero.x - s.tx) < 44) { this.hurtHero(s.dmg, { freeze: s.freeze }, { shot: s, dirn: s.dirn }); if (s.kind === 'web' && !(this.hero.safe > 0)) { this.hero.slowT = 2.2; this.e('webbed', { x: this.hero.x }); } } else this.e('stick', { x: s.tx, kind: s.kind, dirn: s.dirn }); continue; }
       if (t.alive) { if (s.by === 'bow') this.stat.heroHits++; this.hurt(t, s.dmg, { by: s.by || 'tower', crit: s.crit, shot: 1, freeze: s.freeze, kb: s.by === 'bow' ? 14 : 0, dirn: s.dirn }); }
       else this.e('stick', { x: s.tx, kind: s.kind, dirn: s.dirn });
-      if (s.boom) { this.e('boom', { x: s.tx, y: s.ty, r: s.boom, small: 1 }); for (const o of this.units) if (o !== t && o.team === 1 && o.alive && Math.abs(o.x - s.tx) < s.boom && Math.abs((o.fly || 0) - (t.fly || 0)) < 120) this.hurt(o, s.dmg * 0.55, { by: 'bow', kb: 8, dirn: Math.sign(o.x - s.tx) || 1 }); }
+      if (s.boom) { this.e('boom', { x: s.tx, y: s.ty, r: s.boom, small: 1, by: s.by }); for (const o of this.units) if (o !== t && o.team === 1 && o.alive && Math.abs(o.x - s.tx) < s.boom && Math.abs((o.fly || 0) - (t.fly || 0)) < 120) this.hurt(o, s.dmg * 0.55, { by: 'bow', kb: 8, dirn: Math.sign(o.x - s.tx) || 1 }); }
     }
   }
 
@@ -813,9 +831,9 @@ class Battle {
     }
     else if (a.id === 'drowse') { this.drowseT = v; this.e('drowse', {}); }
     else if (a.id === 'prayer' || a.id === 'again') {
-      const pool = this.allies.filter(q => !q.def.one && q.def.lead <= D.LEAD.cap[this.lead.lv - 1] + 10);
-      if (this.rnd() * 100 < v && pool.length) { const n = 1 + Math.floor(this.rnd() * 3); for (let k = 0; k < n; k++) { const q = pool[Math.floor(this.rnd() * pool.length)], u = this.addAlly(q.id, q.lv, L.clamp(h.x + f * (50 + k * 46), W.gate, W.heroMax)); u.rise = 0.6; u.stun = 0.5; } this.e('pray', { x: h.x, ok: 1, n }); }
-      else { const c = this.addChicken(h.x + f * 60); c.rise = 0.4; this.e('pray', { x: h.x, ok: 0 }); }
+      const pool = this.allies.filter(q => !q.def.one && q.def.lead <= D.LEAD.cap[this.lead.lv - 1] + 10), who = [];
+      if (this.rnd() * 100 < v && pool.length) for (let n = 1 + Math.floor(this.rnd() * 3); n > 0; n--) who.push(pool[Math.floor(this.rnd() * pool.length)]);
+      this.fx.push({ k: 'grace', x: L.clamp(h.x + f * 100, W.gate + 30, W.heroMax), dir: f, who, t: 0, wait: 0.95 });
     }
     else if (a.id === 'wind') this.fx.push({ k: 'wind', x: h.x + f * 60, x0: h.x, dir: f, v, t: 0, tick: 0, took: {} });
     else if (a.id === 'stampede' || a.id === 'dragon') { this.fx.push({ k: a.id, x: W.gate - 160, dir: 1, v, left: v, t: 0, hit: {} }); }
@@ -830,7 +848,8 @@ class Battle {
   stepFx(dt) {
     for (let i = this.fx.length - 1; i >= 0; i--) {
       const f = this.fx[i]; f.t = (f.t || 0) + dt; let done = false;
-      if (f.k === 'mine') { f.wait -= dt; if (f.wait <= 0) { done = true; this.e('boom', { x: f.x, y: 40, r: f.r }); this.blast(f.x, f.r, f.dmg, { hard: 1 }); for (const u of this.units) if (u.team === 1 && u.alive && Math.abs(u.x - f.x) < f.r) this.hurt(u, f.dmg * 2.2, { by: 'boom', kb: 60, pop: 300, dirn: u.x >= f.x ? 1 : -1 }); } }
+      if (f.k === 'grace') { if (f.t >= f.wait && !f.did) { f.did = 1; f.who.forEach((q, k) => { const u = this.addAlly(q.id, q.lv, L.clamp(f.x + f.dir * (k - (f.who.length - 1) / 2) * 46, W.gate, W.heroMax)); u.stun = 0.35; }); if (!f.who.length) this.addChicken(f.x); this.e('pray', { x: f.x, ok: f.who.length ? 1 : 0, n: f.who.length }); } done = f.t > f.wait + 0.6; }
+      else if (f.k === 'mine') { f.wait -= dt; if (f.wait <= 0) { done = true; this.e('boom', { x: f.x, y: 40, r: f.r }); this.blast(f.x, f.r, f.dmg, { hard: 1 }); for (const u of this.units) if (u.team === 1 && u.alive && Math.abs(u.x - f.x) < f.r) this.hurt(u, f.dmg * 2.2, { by: 'boom', kb: 60, pop: 300, dirn: u.x >= f.x ? 1 : -1 }); } }
       else if (f.k === 'quake' || f.k === 'crescent') {      /* a wave along the ground, or a flying sickle. Jump over the first, cut through the second */
         const x0 = f.x; f.x += f.dir * f.sp * dt; const h = this.hero; if (!f.did && (h.x - x0) * f.dir > -30 && (h.x - f.x) * f.dir < 30) { if (f.k === 'quake' && h.air > 24) { f.did = 1; this.e('dodge', { x: h.x }); } else { f.did = 1; this.hurtHero(f.dmg, f.from, { hard: 1, dirn: f.dir }); } }
         for (const u of this.units) if (u.team === 0 && u.alive && !f.hit[u.uid] && !u.fly && (u.x - x0) * f.dir > -20 && (u.x - f.x) * f.dir < 20) { f.hit[u.uid] = 1; this.hurt(u, f.dmg * TUNE.ally, { by: 'quake', kb: 40, pop: 240, dirn: f.dir }); }
@@ -842,7 +861,7 @@ class Battle {
         done = Math.abs(f.x - f.x0) > (f.big ? 720 : 460); if (!done) this.clearShots(f.x, 70);
       } else if (f.k === 'bolt') {
         f.wait -= dt;
-        if (f.wait <= 0) { done = true; if (f.u.alive) { this.e(f.gr ? 'hands' : 'zap', { x: f.u.x, y: f.u.y }); if (f.gr) f.u.root = Math.max(f.u.root, f.u.big ? f.dur * 0.4 : f.dur); else if (!f.u.stiff) f.u.stun = 0.35; const u = f.u; u.burnD = u.burnT > 0 ? Math.max(u.burnD, f.burn) : f.burn; u.burnT = Math.max(u.burnT, f.dur); this.hurt(u, f.v, { by: 'thunder', crit: f.v > 60 }); } }
+        if (f.wait <= 0) { done = true; if (f.u.alive) { this.e(f.gr ? 'hands' : 'zap', { x: f.u.x, y: f.u.y, uid: f.u.uid }); if (f.gr) f.u.root = Math.max(f.u.root, f.u.big ? f.dur * 0.4 : f.dur); else if (!f.u.stiff) f.u.stun = 0.35; const u = f.u; u.burnD = u.burnT > 0 ? Math.max(u.burnD, f.burn) : f.burn; u.burnT = Math.max(u.burnT, f.dur); this.hurt(u, f.v, { by: 'thunder', crit: f.v > 60 }); } }
       } else if (f.k === 'wind') {
         f.x += f.dir * 300 * dt; f.tick -= dt;
         if (f.tick <= 0) { f.tick = 0.2; for (const u of this.units) if (u.team === 1 && u.alive && Math.abs(u.x - f.x) < 105) { const n = f.took[u.uid] || 0; if (n < 4) { f.took[u.uid] = n + 1; this.hurt(u, f.v / 4 * (u.fly ? 2.2 : 1), { by: 'wind', kb: 46, dirn: f.dir }); if (u.alive && !u.boss && !u.stiff) u.stun = 0.35; } } }
@@ -879,29 +898,47 @@ L.battleCfg = function (mode, wave, load, opt) {
   return Object.assign(cfg, opt || {});
 };
 
-/* Bonus waves: a ghost hero, a borrowed army and nothing to lose. */
-const BON = [
-  { a: ['farm', 'smith'], b: ['prayer', 'cut'], c: 'haste' }, { a: ['archer', 'gunsmith', 'blade'], b: ['thunder', 'prayer'], c: 'power' },
-  { a: ['blade', 'pike', 'night'], b: ['wind', 'cut'], c: 'luck' }, { a: ['iron', 'monk', 'frost'], b: ['drowse', 'thunder'], c: 'wealth' },
-  { a: ['lancer', 'farm', 'smith'], b: ['wind', 'stampede'], c: 'haste' }, { a: ['general', 'archer', 'gunsmith', 'monk'], b: ['stampede', 'drowse'], c: 'power' },
-  { a: ['night', 'frost', 'rider'], b: ['wind', 'stampede'], c: 'luck' }
+/* Bonus waves: a ghost hero, a borrowed army and nothing to lose. Fourteen little shows, each of them about something else.
+   say: what it is about, a: the borrowed allies, b: abilities, c: charm, own: who is there from the start, foes: [who, how many, from which part of the show on, until which part] */
+const SHOWS = L.SHOWS = [
+  { name: 'Pitchfork Party', say: 'A crowd of plain zombies against farmhands and the smith who gives them swords.', a: ['farm', 'smith'], b: ['prayer', 'cut'], c: 'haste', foes: [['sh0', 64, 0, 1], ['shA', 22, 0.35, 1]] },
+  { name: 'Arrow Weather', say: 'Archers on both sides. Whoever has the shields in front wins.', a: ['blade', 'archer', 'gunsmith'], b: ['prayer', 'thunder'], c: 'power', foes: [['shB', 24, 0, 1], ['shS', 14, 0.05, 1], ['brB', 5, 0.5, 1]] },
+  { name: 'Small against Big', say: 'Nothing but brutes today, and only quick, light people to stop them.', a: ['night', 'pike', 'farm'], b: ['wind', 'cut'], c: 'luck', foes: [['brA', 20, 0, 1], ['brS', 13, 0.2, 1], ['brH', 9, 0.45, 1]] },
+  { name: 'Full of Wings', say: 'Everything flies. Only what shoots can reach it.', a: ['archer', 'frost', 'gunsmith'], b: ['wind', 'thunder'], c: 'wealth', foes: [['bat', 34, 0, 0.8], ['batE', 16, 0.3, 1], ['tenF', 3, 0.55, 1]] },
+  { name: 'The Long Spears', say: 'Grave riders gallop straight into a wall of pikes.', a: ['pike', 'iron', 'monk'], b: ['drowse', 'cut'], c: 'haste', foes: [['grider', 16, 0, 1], ['shP', 16, 0.1, 0.9]] },
+  { name: 'Rolling Thunder', say: 'Bombs on legs and burning wheels. Send something cheap to set them off early.', a: ['farm', 'blade', 'frost'], b: ['wind', 'thunder'], c: 'power', foes: [['lan', 52, 0, 1], ['whW', 5, 0.2, 0.85], ['lanE', 14, 0.4, 1]] },
+  { name: 'The Dead Parade', say: 'Drummers and pipers drive them on. Get to the musicians.', a: ['night', 'archer', 'general'], b: ['stampede', 'thunder'], c: 'luck', foes: [['shS', 52, 0, 1], ['shH', 28, 0.15, 1], ['drum', 8, 0.05, 0.95], ['pipe', 7, 0.25, 0.95]] },
+  { name: 'Riders against Riders', say: 'Horses on both sides, and nobody can stop in time.', a: ['lancer', 'rider'], b: ['stampede', 'wind'], c: 'haste', own: ['lancer', 'lancer', 'lancer'], foes: [['grider', 60, 0, 1]] },
+  { name: 'The Nest', say: 'Spiders, more spiders, and two queens.', a: ['iron', 'monk', 'frost'], b: ['cut', 'thunder'], c: 'wealth', foes: [['spidling', 60, 0, 1], ['spid', 2, 0.4, 0.8]] },
+  { name: 'Masks in the Wind', say: 'Nobody but tengu, on foot and in the air.', a: ['archer', 'gunsmith', 'general', 'monk'], b: ['drowse', 'wind'], c: 'power', foes: [['ten', 15, 0, 1], ['tenF', 13, 0.1, 1]] },
+  { name: 'One Shining Giant', say: 'A golden giant fights on your side. The rest of the valley is against him.', a: ['farm', 'monk'], b: ['prayer', 'stampede'], c: 'gIron', foes: [['shH', 22, 0, 1], ['brA', 12, 0.1, 1], ['shB', 12, 0.2, 1], ['brS', 10, 0.3, 1], ['brH', 8, 0.45, 1], ['oniS', 5, 0.6, 1]] },
+  { name: 'Old Friends', say: 'Everyone who once fought for you and was bitten.', a: ['iron', 'farm', 'night', 'archer'], b: ['prayer', 'cut'], c: 'peace', foes: [['tFarm', 30, 0, 1], ['tNight', 18, 0.15, 1], ['tFrost', 9, 0.25, 1], ['tIron', 6, 0.3, 1], ['tGun', 5, 0.5, 1]] },
+  { name: 'Night of the Clubs', say: 'Oni of every size. Nobody wants to stand in front of them.', a: ['general', 'lancer', 'monk'], b: ['drowse', 'stampede'], c: 'luck', foes: [['oniS', 18, 0, 1], ['oniB', 4, 0.25, 0.85]] },
+  { name: 'Everybody', say: 'Everything that walks, rolls or flies, and everyone you know.', a: ['general', 'rider', 'iron', 'archer', 'monk'], b: ['stampede', 'thunder'], c: 'gFarm', foes: [['sh0', 20, 0, 0.7], ['shS', 18, 0.05, 1], ['batE', 16, 0.15, 1], ['brS', 13, 0.2, 1], ['grider', 13, 0.3, 1], ['lanE', 8, 0.35, 1], ['drumE', 3, 0.4, 0.85], ['oniS', 8, 0.5, 1], ['ten', 6, 0.6, 1], ['tGen', 1, 0.85, 0.9]] }
 ];
+L.showOf = wave => SHOWS[L.clamp(Math.floor(wave / 5) - 1, 0, SHOWS.length - 1)];
+/* They come in pulses, so that there is time to look and to choose in between */
+const SHOWTIME = 100, PULSE = 8;
 L.bonusCfg = function (wave) {
-  const i = Math.floor(wave / 5) - 1, q = BON[i % BON.length], lv = L.clamp(4 + Math.floor(i / 2), 4, 10), rnd = L.rng(777 + wave);
-  const w = Math.min(70, wave), all = L.buildWave('classic', w, 1, rnd).filter(e => !e.boss && !['lan', 'lanE', 'shog', 'gIron', 'gFarm', 'spid'].includes(e.id)).map(e => ({ t: e.t * 0.62, id: e.id })).sort((a, b) => a.t - b.t);
+  const i = Math.floor(wave / 5) - 1, q = L.showOf(wave), lv = L.clamp(4 + Math.floor(i / 2), 4, 10), rnd = L.rng(777 + wave), w = Math.min(70, wave), all = [];
+  for (const [id, n, from, to] of q.foes) for (let k = 0; k < n; k++) { const at = 2 + SHOWTIME * (from + (to - from) * (k + rnd()) / n); all.push({ t: Math.floor(at / PULSE) * PULSE + 1.5 + rnd() * 3.4, id }); } all.sort((a, b) => a.t - b.t);
+  /* riders of one pulse come three in a row */ { let p = -1, k = 0, t0 = 0; for (const e of all) if (D.EN[e.id].horse && D.EN[e.id].pts < 20) { const q = Math.floor((e.t - 1.4) / PULSE); if (q !== p) { p = q; k = 0; t0 = e.t; } e.t = t0 + Math.floor(k / 3) * 2.1 + k % 3 * TRIO; k++; } } all.sort((a, b) => a.t - b.t);
   return {
-    mode: 'classic', wave: w, lv: 1, bonus: true, hero: { hp: 999, sword: 0, bow: 0, swordLv: 1, bowLv: 1 }, lead: 4, gate: 10000, archers: 21, archersLv: 6, bell: 30,
-    allies: q.a.map(id => ({ id, lv: Math.min(lv, D.AL.classic[id].hp.length) })), abil: q.b.map(id => ({ id, lv: Math.min(lv, 6) })), charm: q.c, cons: {}, dbl: L.save.dbl, script: all, seed: 5000 + wave, bonusAt: wave
+    mode: 'classic', wave: w, lv: 1, bonus: true, title: q.name, hero: { hp: 999, sword: 0, bow: 0, swordLv: 1, bowLv: 1 }, lead: 2, gate: 10000, archers: 21, archersLv: 6, bell: 30,
+    allies: q.a.map(id => ({ id, lv: Math.min(lv, D.AL.classic[id].hp.length) })), abil: q.b.map(id => ({ id, lv: Math.min(lv, 6) })), charm: q.c, own: q.own, cons: {}, dbl: L.save.dbl, script: all, seed: 5000 + wave, bonusAt: wave
   };
 };
 
-/* Pays out after a battle. Returns what to show on the results screen. */
+/* how much of the winner's reward a battle has earned so far, from 0 to 1 */
+L.progress = b => L.clamp(b.killed / Math.max(1, b.total), 0, 1);
+/* Pays out after a battle. Returns what to show on the results screen. A battle that was not won (lost or given up) pays the part of the reward that matches how far it got, and everything picked up in it is gone. */
 L.settle = function (b) {
-  const s = L.save, c = b.cfg, side = s[c.mode], won = b.state === 'over' || b.state === 'won', out = { won, bonus: c.bonus, wave: c.wave, mode: c.mode, coins: b.got.coins, gems: b.got.gems, balls: b.got.balls, presents: [], extra: [], opened: [] };
-  s.coins += b.got.coins; s.gems += b.got.gems; s.balls += b.got.balls;
+  const s = L.save, c = b.cfg, side = s[c.mode], won = b.state === 'over' || b.state === 'won', got = won ? b.got : { coins: 0, gems: 0, balls: 0, presents: [] }, out = { won, bonus: c.bonus, wave: c.wave, mode: c.mode, coins: got.coins, gems: got.gems, balls: got.balls, presents: [], extra: [], opened: [] };
+  s.coins += got.coins; s.gems += got.gems; s.balls += got.balls;
+  if (!won) { out.lost = b.got; out.part = L.progress(b); out.reward = Math.round(b.prize * out.part) * (c.dbl ? 2 : 1); s.coins += out.reward; }
   if (!c.bonus) { for (const k of D.CONSLIST) s.cons[k] = Math.max(0, s.cons[k] - b.used[k]); }
   /* presents */
-  for (const col of b.got.presents) {
+  for (const col of got.presents) {
     const rank = { red: 0, blue: 1, gold: 2 }[col], find = Object.keys(D.AL[c.mode]).filter(id => { const f = D.AL[c.mode][id].find; return f && { red: 0, blue: 1, gold: 2 }[f] <= rank && !side.found[id]; });
     if (find.length && Math.random() < D.FIND[col]) { const id = L.pick(find); side.found[id] = 1; out.presents.push({ col, get: [['find:' + id, 1]] }); continue; }
     let g = Object.assign({}, L.pick(D.PRESENT[col]));
@@ -911,14 +948,14 @@ L.settle = function (b) {
   }
   if (!c.bonus) { if (won) side.lost = null; else if (b.state === 'down') side.lost = { w: c.wave, n: (side.lost && side.lost.w === c.wave ? side.lost.n : 0) + 1 }; }
   if (won) {
+    out.reward = Math.round(b.prize) * (c.dbl ? 2 : 1); s.coins += out.reward;
     if (c.bonus) { side.bonus[c.bonusAt] = 1; s.packs++; out.extra.push(['packs', 1]); s.balls += 40; out.extra.push(['balls', 40]); }
     else {
-      const pay = Math.round(b.purse * 0.2) * (c.dbl ? 2 : 1), balls = 8 + Math.floor(c.wave / 6); s.coins += pay; s.balls += balls;
-      out.reward = pay; out.rewardBalls = balls;
+      const balls = D.WINBALLS(c.wave), gems = D.WINGEMS(c.wave); s.balls += balls; s.gems += gems; out.rewardBalls = balls; out.rewardGems = gems;
       const first = c.wave === side.wave;
       if (first) {
         const m = D.MILESTONE[c.mode][c.wave]; if (m) { s.gems += m; out.extra.push(['gems', m]); }
-        if (c.mode === 'classic' && c.wave === 50) { s.balls += 500; out.extra.push(['balls', 500]); }
+        const prize = D.PRIZE[c.mode][c.wave]; if (prize) out.extra.push(...L.give(Object.assign({}, prize), c.mode));
         side.wave = c.wave + 1; out.first = true;
         for (const t of ['AL', 'AB', 'UP']) for (const id in D[t][c.mode]) if (D[t][c.mode][id].unlock === side.wave) out.opened.push([t, id]);
         if (c.mode === 'classic' && c.wave === D.RISINGAT) out.opened.push(['MODE', 'rising']);
