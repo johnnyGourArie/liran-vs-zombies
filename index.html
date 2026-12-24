@@ -27,6 +27,11 @@ html, body { margin: 0; height: 100%; background: #120818; overflow: hidden; ove
 #sheet button.go { background: #3d8f22; }
 #sheet button:focus-visible, #sheet textarea:focus-visible { outline: 3px solid #2c69cf; outline-offset: 2px; }
 </style>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Liran vs Zombies">
 </head>
 <body>
 <canvas id="deep" aria-hidden="true"></canvas>
@@ -52,5 +57,11 @@ html, body { margin: 0; height: 100%; background: #120818; overflow: hidden; ove
 <script src="js/screens.js"></script>
 <script src="js/pachinko.js"></script>
 <script src="js/main.js"></script>
+<script>
+// Let the game install to the home screen and work offline (needs https or localhost)
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+  navigator.serviceWorker.register('sw.js').catch(function () {});
+}
+</script>
 </body>
 </html>
