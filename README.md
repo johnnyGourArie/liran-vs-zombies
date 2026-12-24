@@ -42,6 +42,28 @@ Liran also cuts and shoots by himself when he stands still.
 
 Every wave has quiet stretches and one to four big attacks, marked with flags on the bar at the top. Where they come and what they are changes from wave to wave: a horde, the big ones, flyers, riders, fire, archers, or an ambush out of the ground. A horn announces each one, and a captain leads it. When he falls, the others lose heart for a moment. After a big attack there are a few seconds to breathe, and the gate is patched up a little. At the end comes a last stand or a boss.
 
+From wave 40 on the boss does not wait for the end. He walks in somewhere between the first tenth and the middle of the wave, and the crowd keeps coming. When a big one lifts his weapon you have a second: get behind him, and the blow hits nothing. About one light zombie in four walks past Liran straight to the gate unless he is hit.
+
+Winning pays most of the coins. If the gate or Liran falls and no revive is used, whatever was picked up in that wave is lost, and he is paid for as far as he got.
+
+Every fifth wave opens a bonus wave: a ghost Liran, a borrowed army and nothing to lose. All fourteen are different, from "Full of Wings" to "Riders against Riders".
+
+## The valley
+
+Both campaigns take place somewhere you can find your way: gate, tower, bell, bridge, the tree with the red banner, arrows in the ground, blue crystals and the portal always stand in the same spot. Odd waves are fought by day and even ones by night, and the season changes every ten waves.
+
+| Waves | Place | By day | By night |
+| --- | --- | --- | --- |
+| 1 to 10 | Green Valley | `valley` | `night` |
+| 11 to 20 | Autumn Woods | `autumn` | `dusk` |
+| 21 to 30 | Snow Pass | `snow` | `frost` |
+| 31 to 40 | Blossom Hill | `blossom` | `moon` |
+| 41 to 50 | Fallen Village | | `ruins` |
+| 51 to 60 | The Burning Deep | | `ember` |
+| 61 to 70 | The Otherside | | `abyss` |
+
+The zombie campaign is played from right to left through `cavern`, `marsh` and `ember`. The rules do not know about it: picture, touch sides and arrow keys are mirrored when they are drawn and read (`flip` in `js/view3.js` and `js/render.js`, `turn()` in `js/main.js`). Which wave is fought where is `D.STAGE` in `js/data.js`.
+
 ## Files
 
 | File | Holds |
@@ -51,13 +73,13 @@ Every wave has quiet stretches and one to four big attacks, marked with flags on
 | `js/battle.js` | Battle rules, no drawing |
 | `js/assets.js` | Loads the pictures in `art/` when they are needed |
 | `js/art-kit.js`, `js/cast.js` | The jointed puppets, and who wears what |
-| `js/stage.js` | The ten stages: near, path and far layers that slide at their own speed, water, lamps, mist, gate and portal |
+| `js/stage.js` | The thirteen stages: near, path and far layers that slide at their own speed, water, lamps, mist, gate and portal |
 | `js/render.js` | The flat battle view, effects and icons |
 | `js/g3.js` | The 3D engine: models, light, shadows, outlines, sparks, blade trails |
 | `js/rig.js` | Skeletons and every pose and swing of the 3D fighters |
-| `js/world3.js` | The ten battlefields in 3D |
+| `js/world3.js` | The thirteen battlefields in 3D |
 | `js/view3.js` | The 3D battle view: camera, effects, warnings, what falls apart when it is hit |
-| `js/scene3.js` | The small 3D sets behind the title, campaign choice, results and shop cards |
+| `js/scene3.js` | The small 3D sets behind the title, campaign choice, preparation, comic cards, results and shop cards |
 | `js/ui.js`, `js/screens.js` | Controls and menus |
 | `js/pachinko.js`, `js/audio.js` | Pachinko, music and sounds |
 | `js/main.js` | Start-up, input and the main loop |
@@ -107,12 +129,17 @@ The numbers are at the top of `js/battle.js`. Prices, waiting times and leadersh
 | `GRIT` | How many cuts a monster takes before it strikes back |
 | `RAGE`, `TRAITS` | Who loses his temper when nearly beaten, and the four kinds of tougher monsters |
 | `ATTACKS`, `KIND` | Where in a wave the big attacks come, and what each kind is made of |
+| `L.EARLY` | From wave 40 on: how far into the wave each boss walks in |
+| `SHOWS` | The fourteen bonus waves: who is lent to you, who comes, and the sentence that tells you what it is about |
 | `MASS` | How much comes in one wave |
-| `TUNE` | How hard it is. `hard` is everything at once: 1.2 is a fifth harder, 0.8 a fifth easier. `wave` holds one number for every wave, `boss` does the same for bosses, `cap` for captains |
+| `TUNE` | How hard it is. `hard` is everything at once: 1.2 is a fifth harder, 0.8 a fifth easier. `wave` holds one number for every wave, `boss` does the same for bosses, `cap` for captains, `runner` is how many light ones walk past him to the gate |
 | `L.mercy` | A little help for whoever is stuck: from the third loss of the same wave on, its monsters are 5% weaker each time, a quarter at most |
 | `W.swordR`, `W.bowR`, `RUN` | How far Liran reaches, and how fast he runs |
 | `BEAT`, `OWN` | How often he strikes by himself, and how hard compared with your own cuts |
 | `D.LEAD`, `D.waitOf` | Leadership points a second at each level, and how long an ally takes until he can be called again |
+| `D.SHARE`, `D.PAY`, `D.PRIZE` | How much of a wave's coins is paid for winning and how much lies on the ground, and what the boss waves give on top |
+| `BLADES`, `DARTS` | In `js/render.js`: the look of every sword and bow level |
+| `L.TALES` | In `js/screens.js`: the comic cards before a new season or a big boss |
 
 ### Checking the difficulty
 

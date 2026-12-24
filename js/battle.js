@@ -44,7 +44,7 @@ const along = (a, w) => { let i = 0; while (i < a.length - 2 && w > a[i + 1][0])
    hero: extra weight of their big attacks on him, ally and gate: how much of those the others take, wall: how much of a normal blow the gate takes, busy: every so many waves one more of them may be up to something at the same time, cd: seconds between two such attacks,
    crawl: how often what is left of them crawls on, most: how many may be on the field, elite: how often one is special, cap: how tough a captain is, rest: seconds of peace after a big attack, mend: how much of the gate is repaired then, blade: charges he gets back per second, runner: how many of the light ones run past him */
 const TUNE = L.TUNE = {
-  hard: { classic: 1, rising: 1.09 },
+  hard: { classic: 1.03, rising: 1.09 },
   wave: {
     classic: [1.29, 1.55, 2.3, 2.52, 2.02, 1.96, 1.82, 1.89, 1.13, 1.45, 1.71, 1.54, 1.69, 1.58, 2, 0.89, 1.12, 1, 1.01, 1, 0.9, 1.02, 0.94, 1, 1.16, 0.87, 1, 1.15, 1.23, 1.58, 1.53, 2.2, 1.62, 1.27, 2.02, 2.34, 1.62, 1.65, 1.63, 1.97, 1.36, 1.52, 2.08, 1.48, 2.07, 1.64, 1.96, 1.86, 2.16, 2.07, 2.26, 3.24, 2.26, 3.25, 2.84, 3.26, 2.8, 2.06, 1.72, 2.12, 2.11, 3.13, 2.16, 1.47, 1.95, 2.15, 2.71, 1.88, 1.91, 2.1],
     rising: [1.27, 1.58, 2.4, 2.38, 2.12, 2.55, 1.77, 1.07, 1.3, 1.2, 1.33, 1.11, 0.99, 0.73, 1.46, 1.06, 0.91, 1.22, 1.33, 1.46, 1.27, 1.46, 1.26, 1.02, 1.15, 1.14, 1.56, 1.72, 1.44, 1.94]

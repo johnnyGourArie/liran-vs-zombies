@@ -1,10 +1,10 @@
 # Plan: bring Liran vs Zombies closer to Samurai vs Zombies
 
-This is a plan. Nothing in the game has been changed yet.
+**Status, 24 December 2026: built.** Every step below is in the game. Two things from step 9 are still open, because they need ears and a phone: listening to the original, and playing on a real phone. Each step ends with a line that says what was built and what came out differently.
 
 It compares our game with the original Samurai vs Zombies Defense, based on a complete playthrough of both campaigns (116 videos, 8 hours 43 minutes), the guides and fan pages, and our own code. Every "wave 16, 2:00" is a link to that moment in the playthrough.
 
-**Start with steps 1 and 2.** They change how the game feels more than anything else here, and they need no new artwork.
+The columns called "ours" and "today" describe the game before this plan.
 
 ## The differences that matter most
 
@@ -48,6 +48,8 @@ It compares our game with the original Samurai vs Zombies Defense, based on a co
 
 The simulated players that play whole campaigns to test the difficulty are not in the project yet. Put them in `tools/test/` first. Every step below that touches numbers is measured with them, before and after.
 
+**Built.** `node tools/test/campaign.js`, explained in the README.
+
 ## Step 1. The rhythm of the army and the hero
 
 Files: `js/data.js`, `js/battle.js`, `js/ui.js`
@@ -65,6 +67,8 @@ Files: `js/data.js`, `js/battle.js`, `js/ui.js`
 
 **Done when:** at leadership level 2 a swordsman can be called every five seconds, no ally can be called twice within a second, and the simulated players stay within five points of today.
 
+**Built** with exactly these numbers.
+
 ## Step 2. Hits, deaths and danger you can see
 
 Files: `js/view3.js`, `js/render.js`
@@ -81,6 +85,8 @@ Files: `js/view3.js`, `js/render.js`
 Rules for all of these: never cover the buttons, no flicker, and on phones set to reduce motion only the edges turn red.
 
 **Done when:** on a still picture taken during a big fight you can tell who is boosted, who has just died and how close Liran is to dying, and a phone still runs as smoothly as before.
+
+**Built,** all eight, in 3D and in the flat view. If you fall below 10% again while the picture is still red, it does not flash a second time.
 
 ## Step 3. A new look for every weapon level
 
@@ -102,6 +108,8 @@ The shop picture should show the **next** level, as the original does, so you se
 
 **Done when:** pictures of levels 1 to 6 side by side are easy to tell apart, and each level after that is clearly bigger than the one before.
 
+**Built.** Ten sword looks and ten bow looks, and the zombie campaign's blade has ten of its own in green and violet. The shop shows the next level.
+
 ## Step 4. Crowds and bosses
 
 Files: `js/battle.js` (`L.buildWave`, `seek`, `fight`), `js/main.js` for the hints
@@ -113,6 +121,8 @@ Files: `js/battle.js` (`L.buildWave`, `seek`, `fight`), `js/main.js` for the hin
 5. **The first flyer.** A note with a red arrow points at it and says that only arrows reach it ([wave 5, 0:35](https://www.bilibili.com/video/BV1fC4y1N7FE?p=6&t=35)). Ours never explains flyers during a fight. Add it to the hints.
 
 **Done when:** in waves 40, 50, 60 and 70 boss and crowd are on the field together for at least a minute, and first-try wins of the simulated players are no more than five points away from today.
+
+**Built.** Boss and crowd are together for about 75 seconds in wave 40, 105 in wave 50, 155 in wave 60 and 180 in wave 70. All the changes together made the first campaign a little easier, so `TUNE.hard` went up by three percent at the end. First-try wins of the simulated players, before and after: average player 49% and 50%, very good player 69% and 69%, zombie campaign 59% and 58%.
 
 ## Step 5. What winning pays and what losing costs
 
@@ -142,6 +152,8 @@ In ours, wave 20 pays about 2,850 coins from the ground and 500 for winning, and
 
 **Done when:** simulated campaigns earn about the same in total as today, and a defeat halfway through still pays more than a third of a win.
 
+**Built.** A whole first campaign earns an average player 1.25 million coins and 4,800 balls (1.18 million and 5,100 before), and a very good one 0.94 million and 4,950 balls (0.95 million and 4,500 before). A lost wave shows both lines: what you got for how far you came, and what was lost with it.
+
 ## Step 6. One valley, day and night, four seasons
 
 Files: `js/data.js` (`D.stageOf`), `js/world3.js`, `tools/art/stages.cpp`, `tools/art/stage3.cpp`
@@ -156,6 +168,8 @@ In the original you always know where you are. The landmarks never move: red gat
 
 **Done when:** pictures of waves 1, 2, 11, 12, 21, 22, 31 and 32 all look different, and on every one of them you can point to the bridge and the banner tree.
 
+**Built,** including the new artwork: autumn by day (`autumn`) and by night (`dusk`) and a blossom night (`moon`). All thirteen places were baked again with the same tree, arrows, crystals and a closed row of rocks in front. The world map got autumn woods to match.
+
 ## Step 7. Bonus waves and the zombie campaign
 
 Files: `js/battle.js` (`BON`, `L.bonusCfg`), `js/view3.js`, `js/main.js`, `js/ui.js`
@@ -167,6 +181,8 @@ Files: `js/battle.js` (`BON`, `L.bonusCfg`), `js/view3.js`, `js/main.js`, `js/ui
 5. **The farmer on stilts,** more than twice as tall as the others, who goes on without them when they break ([zombie wave 1, 1:35](https://www.bilibili.com/video/BV1fC4y1N7FE?p=87&t=95)). A good first special enemy for our own version.
 
 **Done when:** each bonus wave can be described in one sentence, and a picture of the zombie campaign is recognised at a glance.
+
+**Built.** The fourteen shows are listed with their sentences in `SHOWS` in `js/battle.js`. The zombie campaign is nine percent harder in return for the bigger horde.
 
 ## Step 8. Screens
 
@@ -180,29 +196,33 @@ The shop and the results page are fine as they are. The original's shop scrolls 
 
 **Done when:** from the preparation pages alone you can tell what is coming and choose against it.
 
+**Built.** Nineteen comic cards, each shown once.
+
 ## Step 9. Sound, and a real phone
 
 1. The playthrough was watched without sound. Listen to ten minutes of the original and write down what the horn, the coins, a call and an ability sound like.
 2. Liran makes no sound when he runs. Add soft footsteps.
 3. Nothing has been tested on a real phone so far. Check how smoothly a big attack runs, whether the buttons are big enough for a thumb, and whether the red picture from step 2 is comfortable.
 
+**Built:** the footsteps, soft on earth and hollow on the bridge. **Open:** points 1 and 3.
+
 ## Small things to copy
 
 Tick them off along the way. Most are a few lines each.
 
-- [ ] Coins hop up and burst in a pink-white spark when Liran walks over them ([wave 2, 1:08](https://www.bilibili.com/video/BV1fC4y1N7FE?p=3&t=68))
-- [ ] The leadership token hangs at head height until he passes under it
-- [ ] An enemy that is hit turns red for a moment. Ours flashes white
-- [ ] A small green health bar over Liran's own head while he is being hit, so you need not look up
-- [ ] Bodies burn away in violet flames after about a second ([wave 6, 1:44](https://www.bilibili.com/video/BV1fC4y1N7FE?p=8&t=104))
-- [ ] Red smears stay on the tower walls once zombies have been there
-- [ ] Riders come as three in a row, partly hiding each other
-- [ ] The smoke of an explosion hangs for two to three seconds and hides part of the crowd ([wave 47, 3:00](https://www.bilibili.com/video/BV1fC4y1N7FE?p=57&t=180))
-- [ ] The slow spell puts blue-white light around everyone it catches. Ours only tints them
-- [ ] The prayer is a growing ball of white light, and the free allies step out of it ([wave 64, 3:25](https://www.bilibili.com/video/BV1fC4y1N7FE?p=77&t=205))
-- [ ] The glow at the portal gets stronger just before a big attack comes out of it
-- [ ] The first note of the game points at the gate while gold sparks run over it, so you know what you defend ([wave 1, 0:10](https://www.bilibili.com/video/BV1fC4y1N7FE?p=2&t=10))
-- [ ] The boss always drops a big golden present ([wave 20, 4:55](https://www.bilibili.com/video/BV1fC4y1N7FE?p=24&t=295))
+- [x] Coins hop up and burst in a pink-white spark when Liran walks over them ([wave 2, 1:08](https://www.bilibili.com/video/BV1fC4y1N7FE?p=3&t=68))
+- [x] The leadership token hangs at head height until he passes under it
+- [x] An enemy that is hit turns red for a moment. Ours flashes white
+- [x] A small green health bar over Liran's own head while he is being hit, so you need not look up
+- [x] Bodies burn away in violet flames after about a second ([wave 6, 1:44](https://www.bilibili.com/video/BV1fC4y1N7FE?p=8&t=104))
+- [x] Red smears stay on the tower walls once zombies have been there
+- [x] Riders come as three in a row, partly hiding each other
+- [x] The smoke of an explosion hangs for two to three seconds and hides part of the crowd ([wave 47, 3:00](https://www.bilibili.com/video/BV1fC4y1N7FE?p=57&t=180))
+- [x] The slow spell puts blue-white light around everyone it catches. Ours only tints them
+- [x] The prayer is a growing ball of white light, and the free allies step out of it ([wave 64, 3:25](https://www.bilibili.com/video/BV1fC4y1N7FE?p=77&t=205))
+- [x] The glow at the portal gets stronger just before a big attack comes out of it
+- [x] The first note of the game points at the gate while gold sparks run over it, so you know what you defend ([wave 1, 0:10](https://www.bilibili.com/video/BV1fC4y1N7FE?p=2&t=10))
+- [x] The boss always drops a big golden present ([wave 20, 4:55](https://www.bilibili.com/video/BV1fC4y1N7FE?p=24&t=295))
 
 ## Already like the original, leave alone
 
@@ -210,9 +230,11 @@ Prices, health and damage of our allies, and the wave in which each one opens. R
 
 ## Your call
 
-1. **What a defeat costs (step 5).** Like the original, coins and finds from that wave are lost unless you use a revive, and you are paid for how far you got. Recommended. Or you keep everything, as today.
-2. **Zombies from the other side (step 7).** Recommended. It swaps which side of the screen you hold to go forward.
-3. **New seasons (step 6, part 2).** Recommended, but last. They add about 9 MB to the 56 MB of artwork.
+All three were built the way this plan recommended. Each can be turned back without touching the rest:
+
+1. **What a defeat costs (step 5).** Coins and finds from that wave are lost unless you use a revive, and you are paid for how far you got. To keep everything as before, let `got` in `L.settle` (`js/battle.js`) be `b.got` for a defeat too.
+2. **Zombies from the other side (step 7).** You hold the left side of the screen to go forward. To go back, set `this.flip` in `js/render.js` to false.
+3. **New seasons (step 6, part 2).** They add 9 MB. All artwork together is now 67 MB instead of 55. To go without, swap the names in `D.STAGE` (`js/data.js`).
 
 ## How this was researched
 

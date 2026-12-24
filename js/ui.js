@@ -129,11 +129,11 @@ HUD.draw = function (c, v, dt, act) {
   /* whoever leads them right now, with all of their health */
   { let u = null; for (const o of b.units) if (o.team === 1 && o.alive && (o.boss || o.cap) && (!u || (o.boss ? 1 : 0) > (u.boss ? 1 : 0) || (!!o.boss === !!u.boss && o.mhp > u.mhp))) u = o; const f = ui.foe = ui.foe || { k: 0 }; if (u) { if (f.uid !== u.uid) { f.uid = u.uid; f.s = 1; } f.name = u.name; f.q = clamp(u.hp / u.mhp, 0, 1); f.boss = u.boss; f.tr = u.elite; } else f.q = 0; f.k = clamp(f.k + (u ? dt * 4 : -dt * 1.6), 0, 1); f.s = Math.max(f.q, (f.s || 0) - dt * 0.45); if (f.k > 0 && f.name) { const W4 = Math.min(480, w * 0.34), X = w / 2 - W4 / 2, Y = 128; c.save(); c.globalAlpha = f.k; bar(c, X, Y, W4, 17, f.q, f.boss ? ['#ffb0ff', '#c02ae0', '#5a0a7a'] : ['#ffc08a', '#f05a1a', '#8a1a06'], f.s); T(c, (f.boss ? '' : 'CAPTAIN ') + f.name.toUpperCase(), w / 2, Y - 13, { f: 'comic', size: 28, ol: 4, col: f.boss ? '#ffc8ff' : '#ffe0a0', max: W4 }); c.restore(); } }
   /* health: three parts, green, then gold, then red */
-  const hx = Math.round(w / 2) + 6, hy = 54, wob = v.vig > 0.2 ? Math.sin(t * 70) * 3 : 0; if (!h.ghost) {
+  const hx = Math.round(w / 2) + 6, hy = 54, gx = Math.max(w / 2, px0 + bw0 + 268), wob = v.vig > 0.2 ? Math.sin(t * 70) * 3 : 0; if (!h.ghost) {
     const q = clamp(h.hp / h.mhp, 0, 1), sn = clamp(v.hpSeen / h.mhp, 0, 1), cs = LIFE[q > 2 / 3 ? 2 : q > 1 / 3 ? 1 : 0], x0 = hx + 40 + wob, W3 = 236; bar(c, x0, hy - 12, W3, 25, q, cs, sn); c.fillStyle = 'rgba(30,8,20,.75)'; for (const i of [1, 2]) c.fillRect(x0 + W3 * i / 3 - 1.5, hy - 12, 3, 25);
     A.portrait(c, z ? 'heroZ' : 'hero', hx + wob, hy, 49, { opt: v.heroOpt, ring });
-  } else T(c, 'Ghost hero: collect the loot!', w / 2, hy, { f: 'comic', size: 32, ol: 4, col: '#c8f4ff' });
-  if (b.cfg.charm) { c.save(); c.translate(h.ghost ? w / 2 - 212 : hx - 76, h.ghost ? hy - 22 : hy + 4); c.rotate(-0.12 + Math.sin(t * 2) * 0.07); A.icon(c, b.cfg.charm, 0, 26, 66); c.restore(); }
+  } else T(c, 'Ghost hero: collect the loot!', gx, hy, { f: 'comic', size: 32, ol: 4, col: '#c8f4ff' });
+  if (b.cfg.charm) { c.save(); c.translate(h.ghost ? gx - 212 : hx - 76, h.ghost ? hy - 22 : hy + 4); c.rotate(-0.12 + Math.sin(t * 2) * 0.07); A.icon(c, b.cfg.charm, 0, 26, 66); c.restore(); }
   /* the gate shows its health once something has hit it */
   const g = b.gate; if (g.hp < g.mhp - 0.5) { const gq = clamp(g.hp / g.mhp, 0, 1); bar(c, hx + 90, hy + 36, 170, 11, gq, gq < 0.35 ? ['#ffb0a0', '#e8281e'] : z ? ['#e0ff9a', '#5ac02e'] : ['#c8f8ff', '#2a9ae0'], 0, 1); A.icon(c, 'gate', hx + 70, hy + 41, 42, { z }); }
   /* everything you own, counting what this battle has dropped */
