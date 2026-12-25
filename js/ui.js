@@ -23,7 +23,7 @@ ui.pointer = function (type, pid, x, y) {
     if (p.scroll) { if (Math.abs(x - p.x0) > 10) { p.on = false; p.moved = true; } if (p.moved) { p.scroll.x = p.s0 - (x - p.x0) ; p.scroll.v = p.scroll.v * 0.5 - (x - px) * 30; } }
     else if (p.id) { const q = ui.hits.find(k => k.id === p.id); const inside = q && x >= q.x - 18 && x <= q.x + q.w + 18 && y >= q.y - 18 && y <= q.y + q.h + 18; if (q && q.hold) { const n = find(x, y); if (n && n.hold && n.id !== p.id) { q.hold(false); p.id = n.id; n.hold(true, x, y); } } else p.on = inside; }
   } else {
-    L.sound && L.sound.wake(); const p = ui.ptr.get(pid); if (!p) return; ui.ptr.delete(pid); if (p.field) { p.field(type === 'cancel' ? 'cancel' : 'up', pid, x, y); return; } if (p.scroll) p.scroll.grab = null; if (p.drag) { p.drag.drag(x, y, 'up'); return; }
+    L.sound && L.sound.wake(); const p = ui.ptr.get(pid); if (!p) return; ui.ptr.delete(pid); if (p.field) { p.field(type === 'cancel' ? 'cancel' : 'up', pid, x, y); return; } if (p.scroll) p.scroll.grab = null; if (p.drag) { p.drag.drag(x, y, type === 'cancel' ? 'cancel' : 'up'); return; }
     const q = ui.hits.find(k => k.id === p.id); if (q && q.hold) { q.hold(false); return; } if (type === 'cancel') return;
     if (q && p.on && q.fn) { if (!q.mute) L.sound && L.sound.play(q.snd || 'tap'); q.fn(); }
   }

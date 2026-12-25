@@ -156,9 +156,20 @@ How the cuts look is in `HERO` in `js/rig.js` for 3D and in `CUTKEYS` in `js/art
 
 ## Pachinko
 
-Push the oar down and hold it: balls come one after another, and how far down it is decides how far they fly. The shell in the middle spins the reels, the five clams pay coins, and everything pays up to five times as much the more balls are in play.
+Pull the oar down and let it go: that is one ball, and the machine takes one about every half second. How far down it was pulled decides how far the ball flies. Just under half way is right for the chest.
 
-In `js/pachinko.js`, `WHEEL` is what the reels can bring and how often, `cups` is what each clam pays, and `CHAINS` is where the lines of pins run. The pins are part of the picture of the board, so after moving any of them run `node tools/art/pins.js` and `./build.sh ui`.
+| Where the ball lands | What it brings |
+|---|---|
+| Treasure chest | One spin of the reels. Three alike win: coins, 5 gems, a revive, food or a charm |
+| Clam, shut | 5 coins, and it opens |
+| Clam, open | 10 coins, and it shuts |
+| Anemone | 25 coins |
+
+Coins from clams and anemones count as many times as there are balls in play, up to five.
+
+Layout, rules, speeds and sounds were measured on a recording of the original's machine. The artwork is our own. With pulls like those in the recording, 100 balls bring about 32 spins, 14 clams and 13 anemones, and with a steady hand about 45 spins.
+
+In `js/pachinko.js`, `WHEEL` is what the reels can bring and how often, `cups` is where the pockets are, and `CHAINS` and `PINS` are the pins. The pins are part of the picture of the board, so after moving any of them run `node tools/art/pins.js` and `./build.sh ui`.
 
 Progress is saved in the browser. When the game runs as a claude.ai artifact it can also save to the player's account.
 
