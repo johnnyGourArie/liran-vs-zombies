@@ -33,6 +33,9 @@ Liran also cuts and shoots by himself when he stands still.
 
 - The sword is about timing. A ring closes in on Liran after each cut: tap as it closes to go on with the chain, right as the rings meet for a perfect cut that bites deeper. Hammering trips him up.
 - Monsters fight back. Hit the same one too often and he shakes it off and strikes, swords and shields block plain cuts from the front, and each blow in the air lifts them less.
+- Zombies look at the gate and nowhere else. Run through a crowd and nobody turns round: you can strike from behind, but they walk on, and whoever has had enough of it leaps ahead.
+- Liran's wounds close all the time, also in the middle of a fight: 2 percent of his health a second, a little more at the last levels.
+- A bomb goes off where it dies. Cut it and it flies back first, into its own crowd. It lights the next one, and never hurts Liran.
 - A dash, throw or slam uses one of the three blades above his head. They fill up again slowly, faster with perfect cuts, kills and parries.
 - Start a cut just before a blow lands and he turns it aside. Arrows fly back at whoever shot them.
 - Hits fill the purple bar. When it is full, the fourth cut sends out a blade of light.
@@ -135,6 +138,11 @@ The numbers are at the top of `js/battle.js`. Prices, waiting times and leadersh
 | `TUNE` | How hard it is. `hard` is everything at once: 1.2 is a fifth harder, 0.8 a fifth easier. `wave` holds one number for every wave, `boss` does the same for bosses, `cap` for captains, `runner` is how many light ones walk past him to the gate |
 | `L.mercy` | A little help for whoever is stuck: from the third loss of the same wave on, its monsters are 5% weaker each time, a quarter at most |
 | `W.swordR`, `W.bowR`, `RUN` | How far Liran reaches, and how fast he runs |
+| `D.EN`, `D.AL` | Everybody else: `sp` how fast he walks (one step in the original's data is 1.1 of ours), `r` how far he reaches, `cd` seconds between two blows |
+| `D.MEND` | How much of his health Liran gets back every second, at each level |
+| `ROOM` | How much room two comrades leave between them |
+| `BLAST` | A bomb that dies: how wide it goes off, how much of its strength the other zombies take, how fast the sword sends it back |
+| `CAST` | How long an ability is acted out, and at which moment of the leap it strikes |
 | `BEAT`, `OWN` | How often he strikes by himself, and how hard compared with your own cuts |
 | `D.LEAD`, `D.waitOf` | Leadership points a second at each level, and how long an ally takes until he can be called again |
 | `D.SHARE`, `D.PAY`, `D.PRIZE` | How much of a wave's coins is paid for winning and how much lies on the ground, and what the boss waves give on top |

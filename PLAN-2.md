@@ -1,21 +1,21 @@
 # Second plan: bring Liran vs Zombies closer to Samurai vs Zombies
 
-**Status, 25 December 2026: step 7, the pachinko machine, is built. The rest is not.** Step 9 is new and comes from a second round of research. The first plan ([PLAN.md](PLAN.md)) is built, except listening to the original and playing on a real phone.
+**Status, 25 December 2026: steps 2, 7 and 9 are built. The rest is not.** The first plan ([PLAN.md](PLAN.md)) is built, except listening to the original and playing on a real phone.
 
-After the first plan most of the rules match. What still gives ours away at first glance is how things move and what the picture looks like: Liran stands still while he fights, the zombies crawl and stand inside each other, the screen is full of words, and everything is bright and busy. This plan is about that, and about the numbers that turned out to be wrong.
+After the first plan most of the rules match. What still gives ours away at first glance is how he moves and what the picture looks like: Liran stands still while he fights, the screen is full of words, and everything is bright and busy. This plan is about that, and about the numbers that turned out to be wrong.
 
 Links like "wave 12, 2:34" open that moment in a complete playthrough of the original.
 
-**If you only want a part of it:** steps 1, 2, 3 and 9 change the most and need hardly any new artwork.
+**If you only want a part of it:** steps 1 and 3 change the most of what is left, and need hardly any new artwork.
 
 ## The differences that matter most
 
 | | The original | Our game today | Step |
 |---|---|---|---|
 | 1 | The hero springs at an enemy and back, ducks, spins, and leaps up to half his own height | He stands upright and moves his arms | 1 |
-| 2 | A zombie crosses the picture in 7 to 11 seconds | In 24 to 34 seconds | 2 |
-| 3 | The hero heals all the time, also in the middle of a fight | Only after four seconds without a hit | 2 |
-| 4 | Zombies do not turn round. Once he is past them they walk on to the gate | They turn and go after him | 2 |
+| 2 | A zombie crosses the picture in 7 to 11 seconds | Built | 2 |
+| 3 | The hero heals all the time, also in the middle of a fight | Built | 2 |
+| 4 | Zombies do not turn round. Once he is past them they walk on to the gate | Built | 2 |
 | 5 | A word appears only at an explosion or an ability | About 50 words a minute, of 25 kinds, plus rings and a counter | 3 |
 | 6 | A button that is not ready almost disappears | It stays, dark, with a clock hand and a number | 3 |
 | 7 | Dark and colourful, with a few big shapes | Twice as bright, half to two thirds as colourful, many small things | 4 |
@@ -23,26 +23,24 @@ Links like "wave 12, 2:34" open that moment in a complete playthrough of the ori
 | 9 | Healer and legends: one of each on the field, and back one second after they fall | Any number of healers, and up to 16 seconds of waiting | 6 |
 | 10 | When the prayer fails, the hero's sword turns into a chicken | A chicken walks along | 6 |
 | 11 | Pachinko is a cabinet with a window that opens and shows the prize | Built | 7 |
-| 12 | Zombies come as a crowd: bent forward, long blades level, half a body apart | They stand upright inside each other, blades on their backs. Eight look like three | 9 |
-| 13 | For an ability the hero crouches, leaps and hangs in the air with his sword over his head | He just stands there, often with the bow in his hand | 9 |
-| 14 | A hit folds a zombie over or throws him back, and arrows do it too | Every cut throws him back the same way, and an arrow only makes him flash red | 9 |
-| 15 | A bomb goes off where it dies | It just disappears | 9 |
+| 12 | Zombies come as a crowd: bent forward, long blades level, half a body apart | Built | 9 |
+| 13 | For an ability the hero crouches, leaps and hangs in the air with his sword over his head | Built | 9 |
+| 14 | A hit folds a zombie over or throws him back, and arrows do it too | Built | 9 |
+| 15 | A bomb goes off where it dies | Built | 9 |
 
 ## The steps
 
 | Step | What | Size | New artwork |
 |---|---|---|---|
 | 1 | Liran fights with his whole body | Medium | No |
-| 2 | The march: speed, reach, healing | Small to change, medium to balance | No |
+| 2 | The march: speed, reach, healing | Built | Done |
 | 3 | A calm screen | Medium | A little |
 | 4 | Light, colour and big shapes | First part small, second part large | Second part only |
 | 5 | The last blow | Small | No |
 | 6 | Allies and abilities, the last wrong numbers | Small | One chicken |
 | 7 | The pachinko machine | Built | Done |
 | 8 | Small things | Small | No |
-| 9 | The crowd, the hits and the abilities (new) | Medium | No |
-
-Build step 9 together with step 2. Both change how hard the waves are, so the strength table needs to be found only once.
+| 9 | The crowd, the hits and the abilities | Built | Done |
 
 ## What stays, because you asked for it
 
@@ -73,18 +71,18 @@ This is the biggest visible difference. I put pictures of both heroes side by si
 
 **Done when:** from black outlines alone you can tell the five attacks apart, and in each of them his head is at a different height.
 
-## Step 2. The march: speed, reach, healing
+## Step 2. The march: speed, reach, healing: built
 
-Files: `js/data.js` (`sp`, `r`, `cd`), `js/battle.js` (`WORLD.swordR`, `seek`, `walk`, `stepHero`, `KIND`), `tools/test/`
+Files: `js/data.js` (`sp`, `r`, `cd`, `D.MEND`), `js/battle.js` (`WORLD.swordR`, `KIND`, `seek`, `walk`, `plan`, `bite`, `TUNE`), `tools/test/`
 
 One step in the original's data is 1.1 of ours: its hero runs at 300, ours at 330.
 
-**Speed.** Measured on the video, light and armoured zombies alike cover 9 to 14 percent of the picture width a second ([wave 5, 0:39](https://www.bilibili.com/video/BV1fC4y1N7FE?p=6&t=39), [wave 12, 2:34](https://www.bilibili.com/video/BV1fC4y1N7FE?p=15&t=154)). Ours cover 3 to 4.
+**Speed.** Measured on the video, light and armoured zombies alike cover 9 to 14 percent of the picture width a second ([wave 5, 0:39](https://www.bilibili.com/video/BV1fC4y1N7FE?p=6&t=39), [wave 12, 2:34](https://www.bilibili.com/video/BV1fC4y1N7FE?p=15&t=154)). Ours covered 3 to 4. In a big attack they now run at most 15 percent faster, instead of 50.
 
-| Who | The original | Ours | Change to |
+| Who | The original | Ours before | Ours now |
 |---|---|---|---|
-| Light zombies | 140 | 46 | 154 |
-| Brutes, bow and spear zombies | 100 | 32 to 44 | 110 |
+| Light zombies | 140 | 46 | 140 to 154 |
+| Brutes, bow and spear zombies | 100 | 32 to 44 | 104 to 120 |
 | Oni | 85 to 125 | 28 to 36 | 94 |
 | Riders | 190 | 128 | 209 |
 | Spider Queen | 150 | 82 | 165 |
@@ -92,11 +90,9 @@ One step in the original's data is 1.1 of ours: its hero runs at 300, ours at 33
 | Our allies on foot | 100 | 50 to 84 | 110 |
 | Lance Rider, Night Blade, Yael | 190, 200, 150 | 150, 165, 120 | 209, 220, 165 |
 
-In a big attack they run up to 1.5 times faster today. With the new speeds 1.15 times is enough.
+**Reach.** In the original there is always a gap of half a body between two fighters, so you can see who hits whom.
 
-**Reach.** In the original there is always a gap of half a body between two fighters, so you can see who hits whom. Ours overlap.
-
-| Who | The original | Ours | Change to |
+| Who | The original | Ours before | Ours now |
 |---|---|---|---|
 | Liran's sword | 145, that is 15% of the picture | 132, that is 12% | 160 |
 | Light zombies | 100 to 105 | 62 to 70 | 105 to 110 |
@@ -104,9 +100,9 @@ In a big attack they run up to 1.5 times faster today. With the new speeds 1.15 
 | Farmhand, Blade Guard, Iron Guard | 100, 105, 100 | 66, 74, 84 | 110, 116, 110 |
 | Pike Guard, Archer | 175, 450 | 148, 440 | 192, 495 |
 
-**Rhythm.** Health and damage per blow of our allies are already the original's, but all except the Farmhand strike 1.3 to 2.7 times as often, so each does more than he should.
+**Rhythm.** Our allies struck 1.3 to 2.7 times as often as the original's, except the Farmhand. Now everyone in this table keeps its rhythm.
 
-| Seconds between two blows | The original | Ours |
+| Seconds between two blows | The original and ours now | Ours before |
 |---|---|---|
 | Farmhand | 1 | 1 |
 | Blade Guard, Pike Guard, Archer | 2 | 0.95, 1.35, 1.5 |
@@ -115,24 +111,25 @@ In a big attack they run up to 1.5 times faster today. With the new speeds 1.15 
 | Night Blade, Yael, Frost Archer | 1.5, 3, 4 | 0.6, 2.4, 1.5 |
 | Light zombies, brutes | 2 to 2.5 | 1.35 to 1.7, 1.9 to 2.2 |
 
-Change ours to the original's.
+**Nobody turns round.** In everything I watched, enemies look towards the gate and nowhere else. Run through a group and it walks on, while you strike from behind ([wave 12, 1:36](https://www.bilibili.com/video/BV1fC4y1N7FE?p=15&t=96)). Ours do the same now, with their special attacks too. Whoever has slipped past them is safe from all but two things: the shock wave when a big one hits the ground, and the lightning of a few bosses. So that this does not make cutting too easy, one who has had enough cuts from behind leaps ahead, towards the gate. The only ones still seen from the front are Tengu and Night Blades, who appear behind Liran for a moment.
 
-**Nobody turns round.** In everything I watched, enemies look towards the gate and nowhere else. Run through a group and it walks on, while you strike from behind ([wave 12, 1:36](https://www.bilibili.com/video/BV1fC4y1N7FE?p=15&t=96)). That makes running back and forth worth it, and it makes the gate matter. In `seek` and `walk`, take out the part that lets them reach backwards and follow him.
+**Healing.** Liran gets back 2 percent of his health every second at levels 1 to 8, 2.2 at level 9 and 2.7 from level 10 on, whatever happens around him. In the original's [wave 40, 1:05](https://www.bilibili.com/video/BV1fC4y1N7FE?p=48&t=65) he goes from a third to full in 30 seconds without leaving the fight. The undead Liran gets 2.3 to 3.3 percent.
 
-**Healing.** The hero gets back about 2 percent of his health every second at levels 1 to 8, 2.2 at level 9 and 2.7 at level 10, whatever happens around him. In [wave 40, 1:05](https://www.bilibili.com/video/BV1fC4y1N7FE?p=48&t=65) he goes from a third to full in 30 seconds without leaving the fight. The undead hero gets 2.3 to 3.3 percent. In `stepHero`, take out the four seconds of peace.
-
-**Already tried on copies of the game.** How many of the 70 waves the simulated players win at the first try:
+**How hard it is now,** with step 9 built as well. Every number is eight campaigns played by the simulated players, old rules against new:
 
 | | Average player | Very good player |
 |---|---|---|
-| Today | 43% | 75% |
-| Only the speeds | 41% | 59% |
-| Only the healing | 71% | 82% |
-| Everything in this step | 57% | 74% |
+| First campaign, waves won at the first try | 72% before, 70% now | 85% before, 81% now |
+| First campaign, tries for each wave | 1.74 before, 1.54 now | 1.30 before, 1.26 now |
+| Second campaign, waves won at the first try | 80% before, 81% now | 92% before, 91% now |
+| Seconds a try lasts, first campaign | 207 before, 229 now | 200 before, 222 now |
+| Seconds a try lasts, second campaign | 208 before, 236 now | 190 before, 227 now |
 
-So all of it together is no harder than today, and there is room to make the monsters stronger. Each number is four campaigns, and single campaigns differ by up to ten points either way. In the trial Liran healed 2.2 percent at every level. A try gets about 8 percent shorter, because they arrive sooner. Send that many more, so the waves stay as long as you wanted them.
+So it is about as hard as before, and a wave lasts 10 to 20 percent longer. What changed is how even it is. The strength of all 100 waves was found again, against a smooth goal. Before, the average player won nine waves at the first try less than one time in four (39, 40, 42, 43, 50, 51, 60, 63 and 65). There is no such wave now.
 
-**Done when:** a light zombie crosses the picture in 7 to 9 seconds, Liran can run through a group and nobody follows him, and after finding the strength table (`TUNE.wave`) again the two players are back at 42 to 50% and 70 to 75%.
+These numbers are higher than the ones in the first version of this plan (43% and 75%), because the simulated player learned something: he now walks along with his army instead of staying in the middle of the field. The old rules were measured again with the same player.
+
+**Good to know.** The army is faster too and reaches the portal in half a minute. Go with it. If Liran stays behind, the waves drag on: the simulated player who never leaves the middle needs about six minutes a try instead of four and a half.
 
 ## Step 3. A calm screen
 
@@ -251,29 +248,19 @@ With a steady hand, pulled a little less than half way, 45 of 100 balls reach th
 - [ ] Fast enemies run past everybody, straight for the gate, say the written tips. In ours only the Spiderlings and the bombs do
 - [ ] Still open from the first plan: listen to the original, and play on a real phone
 
-## Step 9. The crowd, the hits and the abilities (new)
+## Step 9. The crowd, the hits and the abilities: built
 
-Files: `js/battle.js` (a new rule that keeps them apart, `stepBomb`, `kill`), `js/rig.js` (`STAND`, `hit`, a new pose), `js/view3.js`
+Files: `js/battle.js` (`spread`, `goOff`, `cast`, `ROOM`, `BLAST`, `CAST`), `js/rig.js` (`struck`, `bend`, the pose `power`), `js/view3.js` (`reel`, `fireball`, `shine3`), and a simpler version of all of it in `js/render.js` and `js/art-kit.js` for phones without 3D
 
 I looked at about 150 more pictures of the original, about four a second, and filmed ours the same way.
 
-1. **A crowd you can count.** In the original two neighbours are 5 to 12 percent of the picture apart ([wave 5, 1:22](https://www.bilibili.com/video/BV1fC4y1N7FE?p=6&t=82)). In ours six out of ten are closer than 2.5 percent, so they stand inside each other. New rule: whoever comes later waits half a body behind. Archers, healers and drummers stand still far back, so they only keep their distance from each other. Big ones, riders, flyers and bombs do not wait. The same goes for our own army: the original's archers follow the hero in single file ([wave 6, 1:45](https://www.bilibili.com/video/BV1fC4y1N7FE?p=8&t=105)).
-2. **Bent forward, blades level.** Light zombies come head first, and hold a blade as long as they are tall towards the hero ([wave 5, 1:24](https://www.bilibili.com/video/BV1fC4y1N7FE?p=6&t=84)). Ours walk upright, with a short blade behind them.
-3. **Hits you can see in the body.** A blow from above folds a zombie over ([wave 6, 1:45](https://www.bilibili.com/video/BV1fC4y1N7FE?p=8&t=105)), a low sweep throws him back ([wave 3, 0:45](https://www.bilibili.com/video/BV1fC4y1N7FE?p=4&t=45)), by 30 to 45 degrees, and he needs up to half a second to get up. An arrow does it too: an armoured zombie folded almost flat ([wave 20, 1:12](https://www.bilibili.com/video/BV1fC4y1N7FE?p=24&t=72)). Three movements, chosen by the blow. For arrows it is only drawn and does not stop anybody, or the bow gets stronger.
-4. **Abilities are acted out.** The hero crouches, leaps, and hangs in the air for more than half a second with his sword over his head. Behind him a sunburst fills more than half the height of the picture, swells into golden mist and fades. The sky stays dark violet for about three seconds ([wave 3, 0:42](https://www.bilibili.com/video/BV1fC4y1N7FE?p=4&t=42)). In ours Liran did nothing in any of the four abilities I filmed, and the sky turns dark only for Thunder Call. This is drawing only: the ability strikes at the same moment as today.
-5. **Bombs go off where they die.** They are round, half as tall as the hero, and come in groups of five or more ([wave 15, 1:52](https://www.bilibili.com/video/BV1fC4y1N7FE?p=18&t=112)). The sword knocks them back, and where one dies there is a fireball a quarter of the picture wide, right in front of the hero, who loses no health ([wave 15, 1:56](https://www.bilibili.com/video/BV1fC4y1N7FE?p=18&t=116)). In ours a bomb that you cut or shoot is simply gone, and only one that reaches the gate goes off.
+1. **A crowd you can count.** In the original two neighbours are 5 to 12 percent of the picture apart ([wave 5, 1:22](https://www.bilibili.com/video/BV1fC4y1N7FE?p=6&t=82)). In ours six out of ten were closer than 2.5 percent. Now whoever comes later waits half a body behind. Archers, healers and drummers only keep clear of each other. Big ones, riders, flyers and bombs do not wait. The same goes for our own army, as for the original's archers ([wave 6, 1:45](https://www.bilibili.com/video/BV1fC4y1N7FE?p=8&t=105)). Because they stand in line now, at most 20 friends are on the field at a time.
+2. **Bent forward, blades level.** Light zombies come head first, bent about 37 degrees (30 to 45 in the original), and hold a long blade level towards Liran ([wave 5, 1:24](https://www.bilibili.com/video/BV1fC4y1N7FE?p=6&t=84)). It reaches about a tenth of the picture ahead of them, in the original 7 to 9 percent.
+3. **Hits you can see in the body.** A blow from above folds a zombie over ([wave 6, 1:45](https://www.bilibili.com/video/BV1fC4y1N7FE?p=8&t=105)), a sweep throws him back ([wave 3, 0:45](https://www.bilibili.com/video/BV1fC4y1N7FE?p=4&t=45)), and an arrow bends him double ([wave 20, 1:12](https://www.bilibili.com/video/BV1fC4y1N7FE?p=24&t=72)). He is up again within half a second. The arrow is only drawn and stops nobody, or the bow would get stronger.
+4. **Abilities are acted out.** Liran crouches, leaps, and hangs in the air for more than half a second with his sword over his head. Behind him a sun opens that fills more than half the height of the picture, swells into golden mist and fades, and the sky stays dark violet for three seconds ([wave 3, 0:42](https://www.bilibili.com/video/BV1fC4y1N7FE?p=4&t=42)). The ability strikes a sixth of a second later than before, when he leaves the ground, so that you see it comes from him. Blood Drain, which is ready every three seconds, gets a small version of it without the dark sky.
+5. **Bombs go off where they die.** They come five at a time, and the sword sends them flying back before they go off, with a fireball a quarter of the picture wide ([wave 15, 1:56](https://www.bilibili.com/video/BV1fC4y1N7FE?p=18&t=116)). Liran and his people lose no health. The other zombies do, and the next bomb is lit as well. In the original it looks like that too: two more died in the same moment. A bomb that reaches the gate goes off there, as before.
 
-**Already tried on a copy:** points 1, 2 and 4. `Crowd-trial.jpg`, sent together with this plan, shows today's game and the trial one above the other. Room between the zombies also changes the balance:
-
-| Waves won at the first try | Average player | Very good player |
-|---|---|---|
-| Today | 43% | 75% |
-| Step 2 alone | 57% | 74% |
-| Step 2 and room between them | 65% | 78% |
-
-So it gets a little easier, because fewer of them reach Liran at once. And a try takes 25 to 30 percent longer than with step 2 alone, because one blow no longer hits eight. Send fewer zombies, but stronger ones. They will still look like more.
-
-**Done when:** eight zombies look like eight, you can tell from an outline whether one was hit from above, from below or by an arrow, and somebody who has never played sees that Liran himself made the ability happen.
+**Not checked:** on a real phone. The pictures were checked on a computer, at phone sizes, in both campaigns, and in the flat view.
 
 ## Settled since the first plan
 
@@ -287,16 +274,16 @@ Prices, health and damage of our allies, prices and health of Liran, recharge ti
 ## Your call
 
 1. **Rings or flash (step 3).** Without the rings the timing is a little harder to read. I would try the flash, and keep the rings as a setting for anyone who misses them.
-2. **Healing all the time (step 2).** It makes everything easier until the monsters are raised to match. I would do it, because running back, shooting and coming again is what the original is about.
-3. **How dark (step 4).** I would go all the way at night and three quarters of the way by day.
-4. **Bombs (step 9).** Should a bomb that goes off among them also hurt the other zombies? In the original it looks like it: two more died in the same moment. I would do it, because then knocking a bomb back into the crowd is worth learning.
+2. **How dark (step 4).** I would go all the way at night and three quarters of the way by day.
+
+Two questions from the first version are settled by building steps 2 and 9 the way I had recommended: Liran heals all the time, and a bomb also hurts the zombies around it. To undo the second, set `dmg` in `BLAST` in `js/battle.js` to 0.
 
 ## How this was researched
 
 - First round: about 100 new pictures from the playthrough, most of them a quarter of a second apart and some at half speed, and some 440 kept from the first study. Walking speeds were measured against the ground and health against the length of the bar, so they are right to about a fifth and a tenth.
 - 32 pages of a fan wiki with the game's own numbers. It has no page with numbers for the zombies themselves. But it lists the humans of the second campaign as copies of them, and those speeds agree with the video.
 - Second round: your recording of the pachinko machine, and about 150 more pictures from waves 3, 4, 5, 6, 12, 15, 19, 20, 22, 40 and 50. Angles are judged by eye, so they are right to about ten degrees.
-- Our side was measured the same way: stills at the same moments, stills along the whole field, and some 70 simulated campaigns, most of them on copies of the game.
+- Our side was measured the same way: stills at the same moments, stills along the whole field, and more than a hundred simulated campaigns.
 - Not known: anything you hear in a fight, how long the chicken lasts, whether a bomb hurts the zombies around it, and exactly how pushing back works. The original gives everyone a strength and a resistance for that, up to 100, where 100 cannot be moved.
 
 **Sources**

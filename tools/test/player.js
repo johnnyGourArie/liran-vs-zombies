@@ -19,6 +19,8 @@ exports.step = function (L, b, i, rnd, opt) {
   const foes = b.units.filter(u => u.team === 1 && u.alive), S = b.mind || (b.mind = { next: 0, seen: {}, back: false });
   const gap = u => Math.abs(u.x - h.x);
   let near = 1e9; for (const u of foes) near = Math.min(near, u.x - h.x);
+  /* he goes as far forward as his own people do */
+  let front = 1500; for (const u of b.units) if (u.team === 0 && u.alive && u.k !== 'shoot' && !u.fly) front = Math.max(front, u.x);
 
   /* once he is hurt he falls back until he feels better */
   if (h.hp < h.mhp * 0.35) S.back = true;
@@ -35,8 +37,8 @@ exports.step = function (L, b, i, rnd, opt) {
   else if (!S.back) {
     if (gate && !foes.some(u => gap(u) < 130)) d = -1;
     else if (loot && !foes.some(u => gap(u) < 240)) d = Math.abs(loot.x - h.x) < 30 ? 0 : loot.x > h.x ? 1 : -1;
-    else if (foes.length && near > (play ? 95 : W.bowR * 0.92) && h.x < 1500) d = 1;
-    else if (h.x > 1700) d = -1;
+    else if (foes.length && near > (play ? W.swordR * 0.72 : W.bowR * 0.92) && h.x < front) d = 1;
+    else if (h.x > front + 200) d = -1;
   }
   b.dir = b.state !== 'fight' || h.x <= W.heroMin + 40 && d < 0 ? 0 : d;
 
@@ -46,7 +48,7 @@ exports.step = function (L, b, i, rnd, opt) {
   if (i % 40 === 20 && b.abil.length && foes.filter(u => gap(u) < 400).length > 1) b.use(Math.floor(rnd() * b.abil.length));
   if (opt.eat && h.hp < h.mhp * 0.3 && b.cons.rice > 0) b.eat('rice');
 
-  if (play === 'mash' && i % 5 === 0 && !S.back && foes.some(u => gap(u) < 150)) b.cut(0);
+  if (play === 'mash' && i % 5 === 0 && !S.back && foes.some(u => gap(u) < W.swordR + 18)) b.cut(0);
   if (play !== 'active') return;
 
   /* once for every danger: does he see it in time? */
@@ -71,7 +73,7 @@ exports.step = function (L, b, i, rnd, opt) {
   }
 
   /* and in between, the sword: a chain on the beat, as well as he can, or a move when there are many */
-  const close = foes.filter(u => gap(u) - (u.big ? 34 : 0) < 150 && !(u.fly && u.y > 95));
+  const close = foes.filter(u => gap(u) - (u.big ? 34 : 0) < W.swordR + 18 && !(u.fly && u.y > 95));
   if (b.time < S.next || !close.length || S.back) return;
   if (h.blade >= 1.6 && close.length >= 3 && !h.beat && h.atkT < 0) { b.special(rnd() < 0.5 ? 'slam' : 'rise', 0); S.next = b.time + 0.5; }
   else if (h.beat) {

@@ -151,6 +151,7 @@ A.pose = function (kind, anim, t, atk, combo) {
   } else if (anim === 'hit') { P.lean = -0.24; P.head = -0.16; P.hx -= 8; P.lf = 0.3; P.lb = -0.2; }
   else if (anim === 'die') { const q = Math.min(1, t * 2.4); P.lean = -1.5 * E(q); P.up = -Math.sin(q * Math.PI) * 26; P.hx = 26; P.hy = -50; P.gx = 6; P.gy = -60; P.lf = 0.5; P.lb = 0.1; P.wa = -40; P.fall = q; }
   else if (anim === 'cast') { const q = Math.min(1, t / 0.7), k = Math.sin(q * Math.PI); if (kind === 'drum') { const b = Math.sin(t * 17); P.hy = -34 - Math.max(0, b) * 16; P.gy = -34 - Math.max(0, -b) * 16; P.up = -Math.abs(b) * 2; } else if (kind === 'pipe') { P.hx = 23; P.hy = -46; P.gx = 18; P.gy = -40; P.wa = 118; P.head = Math.sin(t * 5) * 0.07; P.lean = Math.sin(t * 2.6) * 0.05; } else { P.hx = mixp(P.hx, 16, k); P.hy = mixp(P.hy, -78, k); P.wa = mixp(P.wa, 12, k); P.gx = mixp(P.gx, 24, k); P.gy = mixp(P.gy, -58, k); P.head = -k * 0.12; P.lean = -k * 0.06; } }
+  /* an ability: down he goes, up he leaps, and there he hangs with the sword over his head */ else if (anim === 'power') { const q = (a, b) => E(L.clamp((t - a) / (b - a), 0, 1)), d = q(0, 0.13) * (1 - q(0.16, 0.3)), k = q(0.16, 0.3) * (1 - q(0.94, 1.1)); P.lean = 0.3 * d - 0.12 * k; P.up = 9 * d - 66 * k; P.sy = 1 - 0.12 * d + 0.05 * k; P.hx = mixp(16, 14, k); P.hy = mixp(-30, -88, k); P.wa = mixp(-112, 4, k); P.gx = mixp(-14, -30, k); P.gy = mixp(-28, -44, k); P.lf = 0.5 * d + 0.45 * k; P.lb = -0.3 * d - 0.7 * k; P.head = -0.14 * k; }
   else if (anim === 'atk' && atk.cut !== undefined) cutPose(P, atk.cut, atk.t);
   else if (anim === 'atk') {
     const w = atk.wind, p = atk.t < w ? atk.t / w : 1 + Math.min(1, (atk.t - w) / Math.max(0.05, atk.end - w)), a = E(Math.min(1, p / 0.72)), b = p > 0.72 ? E(Math.min(1, (p - 0.72) / 0.36)) : 0, c = p > 1.3 ? E((p - 1.3) / 0.7) : 0;
@@ -174,6 +175,12 @@ A.pose = function (kind, anim, t, atk, combo) {
   return P;
 };
 const rot = d => d * Math.PI / 180;
+/* zombies come head first with the blade held level, and every blow shows in the body: 'over' folds it, 'back' throws it back, 'shot' bends it double. give: {how, k, t} */
+const ZOMBIE = K => K.zom === undefined ? K.zom = !K.hero && /^(sh[0-9A-Z]|br[A-Z]|.*z)$/.test(K.art || '') : K.zom;
+function bend(P, K, st) {
+  if (ZOMBIE(K) && (st.anim === 'walk' || st.anim === 'idle')) { if (K.kind === 'sword') { P.lean += 0.3; P.hx += 9; P.hy -= 2; P.wa = 72; } else if (K.kind === 'claw') P.lean += 0.2; else if (K.kind === 'heavy' || K.kind === 'spear') P.lean += 0.12; }
+  const g = st.give; if (!g || g.t > 0.49) return; const u = (g.t < 0.07 ? g.t / 0.07 : 1 - E(L.clamp((g.t - 0.13) / 0.36, 0, 1))) * g.k * (K.size > 1.4 ? 0.35 : 1), how = g.how === 'over' ? 0.62 : g.how === 'back' ? -0.4 : 0.95; if (st.anim === 'hit' && g.how !== 'back') P.lean = 0.1; P.lean += how * u; P.head += how * 0.2 * u; P.lf += 0.2 * u; P.lb -= 0.15 * u;
+}
 /* which face to show: shouting while striking, wincing when hit, and a blink now and then */
 function face(K, st) {
   const a = st.anim; if ((a === 'hit' || a === 'die') && K.hurt) return K.hurt; if (a === 'die' && K.shout) return K.shout;
@@ -182,7 +189,7 @@ function face(K, st) {
 }
 /* Draws a puppet. K is the look, st is {anim, t, atk, combo, col} */
 A.puppet = function (c, K, st) {
-  const P = A.pose(K.kind || 'sword', st.anim, st.t, st.atk || {}, st.combo), put = A.putter(c, st), al = K.arm || 19, ox = K.sx || 16, hy = HIP, sy = SHO, ny = NECK;
+  const P = A.pose(K.kind || 'sword', st.anim, st.t, st.atk || {}, st.combo), put = A.putter(c, st), al = K.arm || 19, long = K.kind === 'sword' && ZOMBIE(K) ? 1.5 : 1; bend(P, K, st); const ox = K.sx || 16, hy = HIP, sy = SHO, ny = NECK;
   c.save(); if (K.size && K.size !== 1) c.scale(K.size, K.size);
   if (P.dx) c.translate(P.dx, 0); if (P.turn !== undefined) c.scale(P.turn, 1);
   c.translate(0, P.up); if (P.fall !== undefined) c.translate(0, hy * 0.2 * P.fall);
@@ -196,7 +203,7 @@ A.puppet = function (c, K, st) {
     c.save(); c.translate(ax, sy); c.rotate(a1); put(u); c.restore(); if (near === 2 && K.pad) { c.save(); c.translate(ax + 1, sy - 1); c.rotate(a1 * 0.55); put(K.pad); c.restore(); }
     c.save(); c.translate(e[0], e[1]); c.rotate(Math.atan2(by - e[1], bx - e[0]) - Math.PI / 2); put(l); c.restore();
   };
-  const held = (s, x, y, a) => { if (!s) return; c.save(); c.translate(x, y); c.rotate(rot(a)); put(s); c.restore(); };
+  const held = (s, x, y, a) => { if (!s) return; c.save(); c.translate(x, y); c.rotate(rot(a)); if (long > 1 && s === K.wpn) c.scale(1, long); put(s); c.restore(); };
   if (!K.offFront) arm(K.kind === 'bow' ? -ox + 6 : -ox, P.gx, P.gy, K.kind === 'bow' ? -1 : 1, 0);
   if (K.off && !K.offFront) { if (K.kind === 'bow') A.drawBow(c, K.off, P.gx, hy + P.gy, P.ga, P.draw, put); else held(K.off, P.gx, hy + P.gy, P.ga); }
   if (K.wpnBack) held(K.wpn, P.hx, hy + P.hy, P.wa);

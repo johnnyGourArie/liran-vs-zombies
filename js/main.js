@@ -68,7 +68,7 @@ const HINT = [
 ];
 const act = {
   pause() { SC.battle.pause(); }, eat() { const f = ui.food(B); if (f && !B.eat(f.k)) { L.sound.play('no'); V.word(f.k === 'rice' || f.k === 'feast' ? 'ALREADY FULL' : 'BAR IS FULL', B.hero.x, A.GY - 190, { size: 30 }); } }, lead() { if (!B.leadUp()) L.sound.play('no'); },
-  call(i) { if (B.call(i)) V.pop['al' + i] = 0.4; else { L.sound.play('no'); const a = B.allies[i]; if (a && !B.isOut(i) && B.lead.pts < a.def.lead && a.def.lead > D.LEAD.cap[B.lead.lv - 1]) V.word('RAISE ' + (B.mode === 'rising' ? 'BRAINS' : 'LEADERSHIP') + ' FIRST', B.hero.x, A.GY - 190, { size: 28 }); } }, use(i) { if (!B.use(i)) L.sound.play('no'); }
+  call(i) { if (B.call(i)) V.pop['al' + i] = 0.4; else { L.sound.play('no'); const a = B.allies[i]; if (a && B.full()) V.word('NO ROOM FOR MORE', B.hero.x, A.GY - 190, { size: 28 }); else if (a && !B.isOut(i) && B.lead.pts < a.def.lead && a.def.lead > D.LEAD.cap[B.lead.lv - 1]) V.word('RAISE ' + (B.mode === 'rising' ? 'BRAINS' : 'LEADERSHIP') + ' FIRST', B.hero.x, A.GY - 190, { size: 28 }); } }, use(i) { if (!B.use(i)) L.sound.play('no'); }
 };
 L.act = act;
 /* draws everyone the wave can bring once, off screen, so nothing stutters when they first walk in */
